@@ -1,0 +1,92 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Bem Viver • Frota — QR Codes</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12mm;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #f3f6f9;
+      color: #0b1320;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10mm;
+      max-width: 190mm;
+      margin: 0 auto;
+    }
+    .card {
+      background: #0b1320;
+      color: #fff;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px dashed #64748b;
+      text-align: center;
+      page-break-inside: avoid;
+    }
+    .top {
+      background: #06b6d4;
+      color: #061224;
+      font-weight: 800;
+      padding: 8px 12px;
+      border-bottom: 3px solid #ec4899;
+      letter-spacing: 0.04em;
+    }
+    .qr-box {
+      background: #fff;
+      margin: 14px auto 10px;
+      padding: 10px;
+      width: 240px;
+      height: 240px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qr-box img { width: 100%; height: 100%; object-fit: contain; }
+    .plate { font-size: 24px; font-weight: 800; letter-spacing: 0.06em; }
+    .meta { color: #38bdf8; font-size: 13px; margin-top: 2px; }
+    .payload { color: #94a3b8; font-size: 11px; margin: 6px 0 14px; font-family: monospace; }
+    @media print {
+      body { background: #fff; padding: 6mm; }
+      .card { border-color: #94a3b8; }
+    }
+  </style>
+</head>
+<body>
+  <div class="grid">
+    <div class="card">
+      <div class="top">BEM VIVER • FROTA</div>
+      <div class="qr-box"><img src="./qr-codes/SQB2D99.png" alt="SQB2D99" /></div>
+      <div class="plate">SQB2D99</div>
+      <div class="meta">VEICULO_01 • Hilux</div>
+      <div class="payload">BEMVIVER|SQB2D99|VEICULO_01</div>
+    </div>
+    <div class="card">
+      <div class="top">BEM VIVER • FROTA</div>
+      <div class="qr-box"><img src="./qr-codes/SPW0J16.png" alt="SPW0J16" /></div>
+      <div class="plate">SPW0J16</div>
+      <div class="meta">VEICULO_02 • Ambulância</div>
+      <div class="payload">BEMVIVER|SPW0J16|VEICULO_02</div>
+    </div>
+    <div class="card">
+      <div class="top">BEM VIVER • FROTA</div>
+      <div class="qr-box"><img src="./qr-codes/SPV5D33.png" alt="SPV5D33" /></div>
+      <div class="plate">SPV5D33</div>
+      <div class="meta">VEICULO_03 • Duster 1.6</div>
+      <div class="payload">BEMVIVER|SPV5D33|VEICULO_03</div>
+    </div>
+    <div class="card">
+      <div class="top">BEM VIVER • FROTA</div>
+      <div class="qr-box"><img src="./qr-codes/SPV5D04.png" alt="SPV5D04" /></div>
+      <div class="plate">SPV5D04</div>
+      <div class="meta">VEICULO_04 • Duster 1.6</div>
+      <div class="payload">BEMVIVER|SPV5D04|VEICULO_04</div>
+    </div>
+  </div>
+</body>
+</html>
