@@ -113,6 +113,42 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
   window.__fleetPulseTripBridgeBound = true;
 
   const vehicleUuidCache = new Map();
+  let defaultPerfilCache = null;
+
+  function getSessionUserId() {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        if (k.startsWith('sb-') && k.endsWith('-auth-token')) {
+          const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+          const uid = parsed?.user?.id || parsed?.currentSession?.user?.id;
+          if (uid) return uid;
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  async function resolveCondutorId(record, url, key, bearer) {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const direct = record?.condutor_id || getSessionUserId();
+    if (direct && uuidRegex.test(String(direct))) return String(direct);
+    if (defaultPerfilCache) return defaultPerfilCache;
+    try {
+      const res = await fetch(`${url}/rest/v1/perfis?select=id&limit=1`, {
+        headers: { apikey: key, Authorization: `Bearer ${bearer}` }
+      });
+      if (!res.ok) return null;
+      const rows = await res.json();
+      const pid = rows?.[0]?.id || null;
+      if (pid && uuidRegex.test(String(pid))) {
+        defaultPerfilCache = String(pid);
+        return defaultPerfilCache;
+      }
+    } catch (_) {}
+    return null;
+  }
+
 
   function getSupabaseConfig() {
     const bridge = window.supabaseBridge || window.__supabaseBridge || {};
@@ -183,8 +219,14 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
     if (type === 'departure') {
       const veiculoId = record.veiculo_id || await resolveVeiculoId(record.veiculo_codigo || record.vehicleCode);
       if (!veiculoId) return;
+      const condutorId = await resolveCondutorId(record, url, key, bearer);
+      if (!condutorId) {
+        console.warn('[supabase-bridge] condutor_id não resolvido; mantendo viagem em localStorage.');
+        return;
+      }
       const body = {
         veiculo_id: veiculoId,
+        condutor_id: condutorId,
         status: 'em_andamento',
         saida_em: record.saida_em ? new Date(record.saida_em).toISOString() : new Date().toISOString(),
         km_saida: Number(record.km_saida ?? record.kmStart ?? 0),
