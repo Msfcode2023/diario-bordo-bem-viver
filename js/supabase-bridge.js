@@ -32,7 +32,7 @@ export async function testSupabaseConnection(cfg = getSupabaseConfig()) {
     return { ok: false, mode: "local", message: "Sem configuração Supabase; usando localStorage." };
   }
   try {
-    const endpoint = `${cfg.url}/rest/v1/veiculos?select=id&limit=1`;
+    const endpoint = `${cfg.url}/rest/v1/vw_painel_gerencial?select=veiculo_id,codigo_qr,placa,km_atual,viagens_abertas&limit=5`;
     const res = await fetch(endpoint, {
       headers: {
         apikey: cfg.anonKey,
@@ -62,3 +62,48 @@ export async function pushTableRows(table, rows, cfg = getSupabaseConfig()) {
   });
   return { ok: res.ok, status: res.status };
 }
+
+export async function fetchPanelView(cfg = getSupabaseConfig(), fallbackRows = []) {
+  if (!cfg?.url || !cfg?.anonKey) {
+    return { ok: false, status: 0, source: "local", rows: fallbackRows };
+  }
+  const endpoint = `${cfg.url}/rest/v1/vw_painel_gerencial?select=veiculo_id,codigo_qr,nome,categoria,placa,km_atual,viagens_abertas,viagens_30d,km_rodados_30d,gasto_combustivel_30d,gasto_manutencao_30d`;
+  try {
+    const res = await fetch(endpoint, {
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+      },
+    });
+    if (!res.ok) {
+      return { ok: false, status: res.status, source: "local", rows: fallbackRows };
+    }
+    const rows = await res.json();
+    return { ok: true, status: res.status, source: "supabase", rows: Array.isArray(rows) ? rows : fallbackRows };
+  } catch (err) {
+    return { ok: false, status: 0, error: String(err), source: "local", rows: fallbackRows };
+  }
+}
+
+export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []) {
+  if (!cfg?.url || !cfg?.anonKey) {
+    return { ok: false, status: 0, source: "local", rows: fallbackRows };
+  }
+  const endpoint = `${cfg.url}/rest/v1/veiculos?select=id,codigo_qr,placa,km_atual&order=codigo_qr.asc`;
+  try {
+    const res = await fetch(endpoint, {
+      headers: {
+        apikey: cfg.anonKey,
+        Authorization: `Bearer ${cfg.anonKey}`,
+      },
+    });
+    if (!res.ok) {
+      return { ok: false, status: res.status, source: "local", rows: fallbackRows };
+    }
+    const rows = await res.json();
+    return { ok: true, status: res.status, source: "supabase", rows: Array.isArray(rows) ? rows : fallbackRows };
+  } catch (err) {
+    return { ok: false, status: 0, error: String(err), source: "local", rows: fallbackRows };
+  }
+}
+

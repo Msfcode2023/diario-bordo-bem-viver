@@ -634,11 +634,14 @@
       });
     });
 
-    // Auth modal
-    $("#btnOpenLogin").addEventListener("click", () => $("#loginModal").classList.remove("hidden"));
-    $("#btnCloseLogin").addEventListener("click", () => $("#loginModal").classList.add("hidden"));
-
-    $("#formLoginAdmin").addEventListener("submit", async (e) => {
+    // Auth modal (guardas defensivas para evitar quebra caso o ID não exista)
+    const btnOpenLogin = $("#btnOpenLogin");
+    const btnCloseLogin = $("#btnCloseLogin");
+    const loginModal = $("#loginModal");
+    const formLoginAdmin = $("#formLoginAdmin");
+    if (btnOpenLogin && loginModal) { btnOpenLogin.addEventListener("click", () => loginModal.classList.remove("hidden")); }
+    if (btnCloseLogin && loginModal) { btnCloseLogin.addEventListener("click", () => loginModal.classList.add("hidden")); }
+    if (formLoginAdmin) { formLoginAdmin.addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
         const email = $("#loginEmail").value.trim();

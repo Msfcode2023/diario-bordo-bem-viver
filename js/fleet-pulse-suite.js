@@ -16,6 +16,7 @@ function readList(key) {
 }
 
 function hydratePulseCard() {
+  queueMicrotask(() => syncPulseBadgeWithSupabase(document.getElementById('fleetPulseSuiteCard') || document.body, typeof trips !== 'undefined' ? trips : []));
   const pulseSection = document.querySelector("#tab-pulse, [data-tab='pulse']") || document.body;
   const text = pulseSection.textContent || "";
   if (!text.includes("Carregando indicadores")) return;
@@ -29,8 +30,8 @@ function hydratePulseCard() {
   target.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
       <div>
-        <strong>Pulse • Modo Local</strong>
-        <div style="opacity:.75;font-size:13px;">Sem Supabase ativo — dados persistidos no navegador (localStorage)</div>
+        <strong data-pulse-title>Pulse • Modo Local</strong>
+        <div data-pulse-sub style="opacity:.75;font-size:13px;">Sem Supabase ativo — dados persistidos no navegador (localStorage)</div>
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;">
         <span><strong>KM:</strong> ${m.kmTotal.toLocaleString("pt-BR")}</span>
@@ -78,4 +79,21 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);
 } else {
   init();
+}
+
+async function syncPulseBadgeWithSupabase(cardEl, localRows) {
+  if (!cardEl) return;
+  try {
+    const bridge = await import('./supabase-bridge.js');
+    if (typeof bridge.fetchPanelView !== 'function') return;
+    const res = await bridge.fetchPanelView(undefined, localRows);
+    if (res && res.ok && res.source === 'supabase') {
+      const titleEl = cardEl.querySelector('[data-pulse-title]');
+      const subEl = cardEl.querySelector('[data-pulse-sub]');
+      if (titleEl) titleEl.textContent = 'Pulse • Supabase (Cloud)';
+      if (subEl) subEl.textContent = `Conectado ao Supabase (${Array.isArray(res.rows) ? res.rows.length : 0} veículos)`;
+    }
+  } catch (_) {
+    // Mantém o estado local silenciosamente em modo offline
+  }
 }
