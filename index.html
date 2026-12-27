@@ -1,304 +1,605 @@
-﻿<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Bem Viver • Fleet Pulse</title>
-  <style>
-    :root {
-      --bg: #08101c;
-      --panel: #0f1b2d;
-      --panel-2: #14233a;
-      --border: #253856;
-      --text: #e6eef8;
-      --muted: #93a6c2;
-      --cyan: #06b6d4;
-      --pink: #ec4899;
-      --green: #10b981;
-      --amber: #f59e0b;
-      --red: #ef4444;
-    }
-
-    * { box-sizing: border-box; }
-
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background:
-        linear-gradient(180deg, rgba(8, 16, 28, 0.86), rgba(8, 16, 28, 0.96)),
-        radial-gradient(circle at 80% 10%, rgba(6, 182, 212, 0.16), transparent 45%);
-      color: var(--text);
-      min-height: 100vh;
-    }
-
-    .container {
-      max-width: 1220px;
-      margin: 0 auto;
-      padding: 22px 18px 48px;
-    }
-
-    header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: flex-start;
-      gap: 16px;
-      margin-bottom: 18px;
-    }
-
-    h1 {
-      margin: 0;
-      font-size: 32px;
-      letter-spacing: -0.02em;
-    }
-
-    .cnpj {
-      color: var(--muted);
-      font-size: 13px;
-      margin-top: 4px;
-    }
-
-    .header-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      border: 1px solid var(--border);
-      background: var(--panel);
-    }
-
-    .badge.admin {
-      border-color: rgba(16, 185, 129, 0.5);
-      color: #6ee7b7;
-      background: rgba(16, 185, 129, 0.12);
-    }
-
-    .badge.guest {
-      color: var(--muted);
-    }
-
-    button, select, input, textarea {
-      font: inherit;
-      color: var(--text);
-    }
-
-    button {
-      border: 1px solid var(--border);
-      background: var(--panel-2);
-      padding: 8px 13px;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 13px;
-      transition: 0.15s ease;
-    }
-
-    button:hover:not(:disabled) {
-      border-color: var(--cyan);
-      transform: translateY(-1px);
-    }
-
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
-
-    button.primary {
-      background: var(--green);
-      color: #042116;
-      border-color: transparent;
-    }
-
-    button.accent {
-      background: var(--cyan);
-      color: #041521;
-      border-color: transparent;
-    }
-
-    button.danger {
-      background: rgba(239, 68, 68, 0.16);
-      border-color: rgba(239, 68, 68, 0.45);
-      color: #fca5a5;
-    }
-
-    button.warn {
-      background: rgba(245, 158, 11, 0.16);
-      border-color: rgba(245, 158, 11, 0.45);
-      color: #fcd34d;
-    }
-
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .tab-btn.active {
-      background: var(--cyan);
-      color: #041521;
-      border-color: var(--cyan);
-    }
-
-    .card {
-      background: rgba(15, 27, 45, 0.92);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 18px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
-    }
-
-    .card h2 {
-      margin: 0 0 14px;
-      font-size: 18px;
-    }
-
-    .grid-form {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-
-    input, select, textarea {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0a1322;
-    }
-
-    .table-wrap {
-      overflow-x: auto;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 13px;
-    }
-
-    th, td {
-      padding: 10px 12px;
-      border-bottom: 1px solid rgba(37, 56, 86, 0.65);
-      text-align: left;
-      white-space: nowrap;
-    }
-
-    th {
-      color: var(--muted);
-      font-size: 11px;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      background: #0b1627;
-    }
-
-    .status-pill {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 700;
-    }
-
-    .status-ativo {
-      background: rgba(16, 185, 129, 0.16);
-      color: #6ee7b7;
-    }
-
-    .status-baixado {
-      background: rgba(239, 68, 68, 0.18);
-      color: #fca5a5;
-    }
-
-    .row-actions {
-      display: flex;
-      gap: 6px;
-    }
-
-    .hidden { display: none !important; }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(2, 6, 14, 0.78);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-
-    .modal {
-      width: 100%;
-      max-width: 440px;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-    }
-
-    .modal h3 { margin: 0 0 8px; }
-    .modal p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
-    .modal .stack { display: flex; flex-direction: column; gap: 10px; }
-    .modal .footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 14px;
-    }
-
-    .toast {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      padding: 12px 16px;
-      border-radius: 10px;
-      background: var(--panel-2);
-      border: 1px solid var(--cyan);
-      font-size: 13px;
-      z-index: 60;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
-    }
-
-    .qr-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-    }
-
-    .qr-item {
-      background: #0a1322;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      text-align: center;
-    }
-
-    .qr-item img {
-      width: 180px;
-      height: 180px;
-      background: #fff;
-      padding: 8px;
-      border-radius: 10px;
-    }
-  </style>
-  <link rel="icon" type="image/png" href="./favicon.png" />
+﻿<!doctype html>
+
+<html lang="pt-BR">
+
+<head>
+
+  <meta charset="utf-8" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <title>Bem Viver • Fleet Pulse</title>
+
+  <style>
+
+    :root {
+
+      --bg: #08101c;
+
+      --panel: #0f1b2d;
+
+      --panel-2: #14233a;
+
+      --border: #253856;
+
+      --text: #e6eef8;
+
+      --muted: #93a6c2;
+
+      --cyan: #06b6d4;
+
+      --pink: #ec4899;
+
+      --green: #10b981;
+
+      --amber: #f59e0b;
+
+      --red: #ef4444;
+
+    }
+
+
+
+    * { box-sizing: border-box; }
+
+
+
+    body {
+
+      margin: 0;
+
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+
+      background:
+
+        linear-gradient(180deg, rgba(8, 16, 28, 0.86), rgba(8, 16, 28, 0.96)),
+
+        radial-gradient(circle at 80% 10%, rgba(6, 182, 212, 0.16), transparent 45%);
+
+      color: var(--text);
+
+      min-height: 100vh;
+
+    }
+
+
+
+    .container {
+
+      max-width: 1220px;
+
+      margin: 0 auto;
+
+      padding: 22px 18px 48px;
+
+    }
+
+
+
+    header {
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      justify-content: space-between;
+
+      align-items: flex-start;
+
+      gap: 16px;
+
+      margin-bottom: 18px;
+
+    }
+
+
+
+    h1 {
+
+      margin: 0;
+
+      font-size: 32px;
+
+      letter-spacing: -0.02em;
+
+    }
+
+
+
+    .cnpj {
+
+      color: var(--muted);
+
+      font-size: 13px;
+
+      margin-top: 4px;
+
+    }
+
+
+
+    .header-actions {
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      align-items: center;
+
+      gap: 8px;
+
+      margin-top: 10px;
+
+    }
+
+
+
+    .badge {
+
+      display: inline-flex;
+
+      align-items: center;
+
+      gap: 6px;
+
+      padding: 6px 11px;
+
+      border-radius: 999px;
+
+      font-size: 12px;
+
+      font-weight: 700;
+
+      border: 1px solid var(--border);
+
+      background: var(--panel);
+
+    }
+
+
+
+    .badge.admin {
+
+      border-color: rgba(16, 185, 129, 0.5);
+
+      color: #6ee7b7;
+
+      background: rgba(16, 185, 129, 0.12);
+
+    }
+
+
+
+    .badge.guest {
+
+      color: var(--muted);
+
+    }
+
+
+
+    button, select, input, textarea {
+
+      font: inherit;
+
+      color: var(--text);
+
+    }
+
+
+
+    button {
+
+      border: 1px solid var(--border);
+
+      background: var(--panel-2);
+
+      padding: 8px 13px;
+
+      border-radius: 8px;
+
+      cursor: pointer;
+
+      font-weight: 600;
+
+      font-size: 13px;
+
+      transition: 0.15s ease;
+
+    }
+
+
+
+    button:hover:not(:disabled) {
+
+      border-color: var(--cyan);
+
+      transform: translateY(-1px);
+
+    }
+
+
+
+    button:disabled {
+
+      opacity: 0.45;
+
+      cursor: not-allowed;
+
+    }
+
+
+
+    button.primary {
+
+      background: var(--green);
+
+      color: #042116;
+
+      border-color: transparent;
+
+    }
+
+
+
+    button.accent {
+
+      background: var(--cyan);
+
+      color: #041521;
+
+      border-color: transparent;
+
+    }
+
+
+
+    button.danger {
+
+      background: rgba(239, 68, 68, 0.16);
+
+      border-color: rgba(239, 68, 68, 0.45);
+
+      color: #fca5a5;
+
+    }
+
+
+
+    button.warn {
+
+      background: rgba(245, 158, 11, 0.16);
+
+      border-color: rgba(245, 158, 11, 0.45);
+
+      color: #fcd34d;
+
+    }
+
+
+
+    .tabs {
+
+      display: flex;
+
+      flex-wrap: wrap;
+
+      gap: 8px;
+
+      margin-bottom: 16px;
+
+    }
+
+
+
+    .tab-btn.active {
+
+      background: var(--cyan);
+
+      color: #041521;
+
+      border-color: var(--cyan);
+
+    }
+
+
+
+    .card {
+
+      background: rgba(15, 27, 45, 0.92);
+
+      border: 1px solid var(--border);
+
+      border-radius: 14px;
+
+      padding: 18px;
+
+      margin-bottom: 18px;
+
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+
+    }
+
+
+
+    .card h2 {
+
+      margin: 0 0 14px;
+
+      font-size: 18px;
+
+    }
+
+
+
+    .grid-form {
+
+      display: grid;
+
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+
+      gap: 10px;
+
+      margin-bottom: 12px;
+
+    }
+
+
+
+    input, select, textarea {
+
+      width: 100%;
+
+      padding: 10px 12px;
+
+      border-radius: 8px;
+
+      border: 1px solid var(--border);
+
+      background: #0a1322;
+
+    }
+
+
+
+    .table-wrap {
+
+      overflow-x: auto;
+
+      border: 1px solid var(--border);
+
+      border-radius: 10px;
+
+    }
+
+
+
+    table {
+
+      width: 100%;
+
+      border-collapse: collapse;
+
+      font-size: 13px;
+
+    }
+
+
+
+    th, td {
+
+      padding: 10px 12px;
+
+      border-bottom: 1px solid rgba(37, 56, 86, 0.65);
+
+      text-align: left;
+
+      white-space: nowrap;
+
+    }
+
+
+
+    th {
+
+      color: var(--muted);
+
+      font-size: 11px;
+
+      text-transform: uppercase;
+
+      letter-spacing: 0.05em;
+
+      background: #0b1627;
+
+    }
+
+
+
+    .status-pill {
+
+      display: inline-block;
+
+      padding: 2px 8px;
+
+      border-radius: 999px;
+
+      font-size: 11px;
+
+      font-weight: 700;
+
+    }
+
+
+
+    .status-ativo {
+
+      background: rgba(16, 185, 129, 0.16);
+
+      color: #6ee7b7;
+
+    }
+
+
+
+    .status-baixado {
+
+      background: rgba(239, 68, 68, 0.18);
+
+      color: #fca5a5;
+
+    }
+
+
+
+    .row-actions {
+
+      display: flex;
+
+      gap: 6px;
+
+    }
+
+
+
+    .hidden { display: none !important; }
+
+
+
+    /* Modal */
+
+    .modal-backdrop {
+
+      position: fixed;
+
+      inset: 0;
+
+      background: rgba(2, 6, 14, 0.78);
+
+      display: flex;
+
+      align-items: center;
+
+      justify-content: center;
+
+      padding: 16px;
+
+      z-index: 50;
+
+    }
+
+
+
+    .modal {
+
+      width: 100%;
+
+      max-width: 440px;
+
+      background: var(--panel);
+
+      border: 1px solid var(--border);
+
+      border-radius: 14px;
+
+      padding: 20px;
+
+    }
+
+
+
+    .modal h3 { margin: 0 0 8px; }
+
+    .modal p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+
+    .modal .stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .modal .footer {
+
+      display: flex;
+
+      justify-content: flex-end;
+
+      gap: 8px;
+
+      margin-top: 14px;
+
+    }
+
+
+
+    .toast {
+
+      position: fixed;
+
+      right: 18px;
+
+      bottom: 18px;
+
+      padding: 12px 16px;
+
+      border-radius: 10px;
+
+      background: var(--panel-2);
+
+      border: 1px solid var(--cyan);
+
+      font-size: 13px;
+
+      z-index: 60;
+
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+
+    }
+
+
+
+    .qr-grid {
+
+      display: grid;
+
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+
+      gap: 14px;
+
+    }
+
+
+
+    .qr-item {
+
+      background: #0a1322;
+
+      border: 1px solid var(--border);
+
+      border-radius: 12px;
+
+      padding: 14px;
+
+      text-align: center;
+
+    }
+
+
+
+    .qr-item img {
+
+      width: 180px;
+
+      height: 180px;
+
+      background: #fff;
+
+      padding: 8px;
+
+      border-radius: 10px;
+
+    }
+
+  </style>
+
+  <link rel="icon" type="image/png" href="./favicon.png" />
+
   <style id="fleetpulse-fachada-bg">
   body {
     background-color: #0b1220;
@@ -311,234 +612,493 @@
   body h1, body .cnpj, body [class*='subtitle'] {
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.75);
   }
-</style>
-</head>
-<body>
-  <div class="container">
-    <header>
-      <div>
-        <h1>Bem Viver • Fleet Pulse</h1>
-        <div class="cnpj">CNPJ 43.443.549/0001-63</div>
-        <div class="header-actions">
-          <span id="authBadge" class="badge guest hidden">Modo Consulta (Operador)</span>
-          <button id="btnOpenLogin" type="button" class="accent hidden">Entrar (Admin)</button>
-          <button id="btnLogout" type="button" class="danger hidden">Sair</button>
-          <button id="btnExportCsv" type="button">CSV</button>
-          <a href="./print-qr.html" target="_blank" style="text-decoration:none;">
-            <button type="button">Imprimir QR (A4)</button>
-          </a>
-        </div>
-      </div>
-    </header>
-
-    <nav class="tabs" role="tablist">
-      <button class="tab-btn" data-tab="pulse" type="button">Pulse</button>
-      <button class="tab-btn" data-tab="viagens" type="button">Viagens &amp; QR</button>
-      <button class="tab-btn active" data-tab="combustivel" type="button">Combustível</button>
-      <button class="tab-btn" data-tab="oficina" type="button">Oficina</button>
-      <button class="tab-btn" data-tab="frota" type="button">Frota</button>
-      <button class="tab-btn" data-tab="fluxo" type="button">Fluxo</button>
-      <button class="tab-btn" data-tab="api" type="button">API</button>
-    </nav>
-
-    <!-- ABA COMBUSTÍVEL -->
-    <section id="tab-combustivel" class="tab-panel">
-      <div class="card">
-        <h2>Abastecer</h2>
-        <form id="formAbastecimento">
-          <div class="grid-form">
-            <select id="abastVeiculo" required></select>
-            <input id="abastData" type="date" required />
-            <input id="abastHora" type="time" required />
-            <select id="abastCombustivel">
-              <option value="Diesel S10">Diesel S10</option>
-              <option value="Gasolina Comum">Gasolina Comum</option>
-              <option value="Álcool">Álcool</option>
-            </select>
-            <input id="abastPosto" type="text" placeholder="Posto" required />
-            <input id="abastLitros" type="number" step="0.01" placeholder="Litros" required />
-            <input id="abastValor" type="number" step="0.01" placeholder="R$/L" required />
-            <input id="abastKm" type="number" step="1" placeholder="KM" required />
-          </div>
-          <button class="primary" type="submit">Salvar</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Histórico de Abastecimentos</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Data</th>
-                <th>Veículo</th>
-                <th>Posto</th>
-                <th>Comb.</th>
-                <th>L</th>
-                <th>R$/L</th>
-                <th>Total</th>
-                <th>KM</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyAbastecimentos"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ABA FROTA -->
-    <section id="tab-frota" class="tab-panel hidden">
-      <div class="card">
-        <h2>Adicionar Veículo</h2>
-        <form id="formNovoVeiculo">
-          <div class="grid-form">
-            <input id="veicCodigo" type="text" placeholder="Código (ex.: VEICULO_05)" required />
-            <input id="veicPlaca" type="text" placeholder="Placa (ex.: ABC1D23)" maxlength="7" required />
-            <input id="veicModelo" type="text" placeholder="Modelo (ex.: Spin 1.8)" required />
-          </div>
-          <button class="primary" type="submit">Cadastrar Veículo</button>
-        </form>
-      </div>
-
-      <div class="card">
-        <h2>Frota Cadastrada</h2>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Código</th>
-                <th>Placa</th>
-                <th>Modelo</th>
-                <th>Status</th>
-                <th>Motivo Baixa</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody id="tbodyVeiculos"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- ABA VIAGENS & QR -->
-    <section id="tab-viagens" class="tab-panel hidden">
-      <div class="card">
-        <h2>QR Codes da Frota</h2>
-        <div class="qr-grid">
-          <div class="qr-item">
-            <img src="./qr-codes/SQB2D99.png" alt="SQB2D99" />
-            <div><strong>SQB2D99</strong></div>
-            <small>BEMVIVER|SQB2D99|VEICULO_01</small>
-          </div>
-          <div class="qr-item">
-            <img src="./qr-codes/SPW0J16.png" alt="SPW0J16" />
-            <div><strong>SPW0J16</strong></div>
-            <small>BEMVIVER|SPW0J16|VEICULO_02</small>
-          </div>
-          <div class="qr-item">
-            <img src="./qr-codes/SPV5D33.png" alt="SPV5D33" />
-            <div><strong>SPV5D33</strong></div>
-            <small>BEMVIVER|SPV5D33|VEICULO_03</small>
-          </div>
-          <div class="qr-item">
-            <img src="./qr-codes/SPV5D04.png" alt="SPV5D04" />
-            <div><strong>SPV5D04</strong></div>
-            <small>BEMVIVER|SPV5D04|VEICULO_04</small>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- OUTRAS ABAS (PLACEHOLDER INTEGRADO) -->
-    <section id="tab-pulse" class="tab-panel hidden">
-      <div class="card"><h2>Pulse</h2><p id="pulseResumo">Carregando indicadores...</p></div>
-    </section>
-    <section id="tab-oficina" class="tab-panel hidden">
-      <div class="card"><h2>Oficina</h2><p>Use a aba Frota para dar baixa em veículos inativos ou sinistrados.</p></div>
-    </section>
-    <section id="tab-fluxo" class="tab-panel hidden">
-      <div class="card"><h2>Fluxo</h2><p>Consolidado financeiro sincronizado com o Supabase.</p></div>
-    </section>
-    <section id="tab-api" class="tab-panel hidden">
-      <div class="card">
-        <h2>API &amp; RLS</h2>
-        <p>Projeto Supabase: <code>aigtimkrxaguyvdegxnj</code> • Função ativa: <code>public.is_admin()</code></p>
-      </div>
-    </section>
-  </div>
-
-  <!-- MODAL EDITAR ABASTECIMENTO -->
-  <div id="editModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <h3>Editar Abastecimento</h3>
-      <form id="formEditAbast" class="stack">
-        <input id="editId" type="hidden" />
-        <input id="editPosto" type="text" placeholder="Posto" required />
-        <input id="editLitros" type="number" step="0.01" placeholder="Litros" required />
-        <input id="editValor" type="number" step="0.01" placeholder="R$/L" required />
-        <input id="editKm" type="number" step="1" placeholder="KM" required />
-        <div class="footer">
-          <button id="btnCloseEdit" type="button">Cancelar</button>
-          <button class="primary" type="submit">Salvar Alterações</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <div id="toast" class="toast hidden"></div>
-
-  <script type="module">
-      import "./js/fleet-driver-suite.js";
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-    import * as AuthAdmin from "./js/auth-admin.js";
-
-    const SUPABASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZ3RpbWtyeGFndXl2ZGVneG5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNjY5NDksImV4cCI6MjExMzk0Mjk0OX0.UhtLLX6tuow5qHbxqdxDnzcoB5RVeQyFpiXmNdb4NYc";
-
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    const state = {
-      session: null,
-      isAdmin: true,
-      profileName: "",
-      veiculos: [],
-      abastecimentos: []
-    };
-
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
-
-    function showToast(msg) {
-      const el = $("#toast");
-      el.textContent = msg;
-      el.classList.remove("hidden");
-      clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => el.classList.add("hidden"), 3600);
-    }
-
-    function applyAdminUI() {
-      const badge = $("#authBadge");
-      if (state.isAdmin) {
-        badge.textContent = `Admin: ${state.profileName || state.userEmail || "Sem sessão"}`;
-        badge.className = "badge admin";
-        $("#btnOpenLogin").classList.add("hidden");
-        $("#btnLogout").classList.remove("hidden");
-      } else {
-        badge.textContent = "Modo Consulta (Operador)";
-        badge.className = "badge guest";
-        $("#btnOpenLogin").classList.remove("hidden");
-        $("#btnLogout").classList.add("hidden");
-      }
-
-      $$("[data-admin-only]").forEach((el) => {
-        el.classList.toggle("hidden", !state.isAdmin);
-      });
-
-      renderVeiculos();
-      renderAbastecimentos();
-    }
-
+</style>
+
+</head>
+
+<body>
+
+  <div class="container">
+
+    <header>
+
+      <div>
+
+        <h1>Bem Viver • Fleet Pulse</h1>
+
+        <div class="cnpj">CNPJ 43.443.549/0001-63</div>
+
+        <div class="header-actions">
+
+          <span id="authBadge" class="badge guest hidden">Modo Consulta (Operador)</span>
+
+          <button id="btnOpenLogin" type="button" class="accent hidden">Entrar (Admin)</button>
+
+          <button id="btnLogout" type="button" class="danger hidden">Sair</button>
+
+          <button id="btnExportCsv" type="button">CSV</button>
+
+          <a href="./print-qr.html" target="_blank" style="text-decoration:none;">
+
+            <button type="button">Imprimir QR (A4)</button>
+
+          </a>
+
+        </div>
+
+      </div>
+
+    </header>
+
+
+
+    <nav class="tabs" role="tablist">
+
+      <button class="tab-btn" data-tab="pulse" type="button">Pulse</button>
+
+      <button class="tab-btn" data-tab="viagens" type="button">Viagens &amp; QR</button>
+
+      <button class="tab-btn active" data-tab="combustivel" type="button">Combustível</button>
+
+      <button class="tab-btn" data-tab="oficina" type="button">Oficina</button>
+
+      <button class="tab-btn" data-tab="frota" type="button">Frota</button>
+
+      <button class="tab-btn" data-tab="fluxo" type="button">Fluxo</button>
+
+      <button class="tab-btn" data-tab="api" type="button">API</button>
+
+    </nav>
+
+
+
+    <!-- ABA COMBUSTÍVEL -->
+
+    <section id="tab-combustivel" class="tab-panel">
+
+      <div class="card">
+
+        <h2>Abastecer</h2>
+
+        <form id="formAbastecimento">
+
+          <div class="grid-form">
+
+            <select id="abastVeiculo" required></select>
+
+            <input id="abastData" type="date" required />
+
+            <input id="abastHora" type="time" required />
+
+            <select id="abastCombustivel">
+
+              <option value="Diesel S10">Diesel S10</option>
+
+              <option value="Gasolina Comum">Gasolina Comum</option>
+
+              <option value="Álcool">Álcool</option>
+
+            </select>
+
+            <input id="abastPosto" type="text" placeholder="Posto" required />
+
+            <input id="abastLitros" type="number" step="0.01" placeholder="Litros" required />
+
+            <input id="abastValor" type="number" step="0.01" placeholder="R$/L" required />
+
+            <input id="abastKm" type="number" step="1" placeholder="KM" required />
+
+          </div>
+
+          <button class="primary" type="submit">Salvar</button>
+
+        </form>
+
+      </div>
+
+
+
+      <div class="card">
+
+        <h2>Histórico de Abastecimentos</h2>
+
+        <div class="table-wrap">
+
+          <table>
+
+            <thead>
+
+              <tr>
+
+                <th>Data</th>
+
+                <th>Veículo</th>
+
+                <th>Posto</th>
+
+                <th>Comb.</th>
+
+                <th>L</th>
+
+                <th>R$/L</th>
+
+                <th>Total</th>
+
+                <th>KM</th>
+
+                <th>Ações</th>
+
+              </tr>
+
+            </thead>
+
+            <tbody id="tbodyAbastecimentos"></tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+
+    <!-- ABA FROTA -->
+
+    <section id="tab-frota" class="tab-panel hidden">
+
+      <div class="card">
+
+        <h2>Adicionar Veículo</h2>
+
+        <form id="formNovoVeiculo">
+
+          <div class="grid-form">
+
+            <input id="veicCodigo" type="text" placeholder="Código (ex.: VEICULO_05)" required />
+
+            <input id="veicPlaca" type="text" placeholder="Placa (ex.: ABC1D23)" maxlength="7" required />
+
+            <input id="veicModelo" type="text" placeholder="Modelo (ex.: Spin 1.8)" required />
+
+          </div>
+
+          <button class="primary" type="submit">Cadastrar Veículo</button>
+
+        </form>
+
+      </div>
+
+
+
+      <div class="card">
+
+        <h2>Frota Cadastrada</h2>
+
+        <div class="table-wrap">
+
+          <table>
+
+            <thead>
+
+              <tr>
+
+                <th>Código</th>
+
+                <th>Placa</th>
+
+                <th>Modelo</th>
+
+                <th>Status</th>
+
+                <th>Motivo Baixa</th>
+
+                <th>Ações</th>
+
+              </tr>
+
+            </thead>
+
+            <tbody id="tbodyVeiculos"></tbody>
+
+          </table>
+
+        </div>
+
+      </div>
+
+    </section>
+
+
+
+    <!-- ABA VIAGENS & QR -->
+
+    <section id="tab-viagens" class="tab-panel hidden">
+
+      <div class="card">
+
+        <h2>QR Codes da Frota</h2>
+
+        <div class="qr-grid">
+
+          <div class="qr-item">
+
+            <img src="./qr-codes/SQB2D99.png" alt="SQB2D99" />
+
+            <div><strong>SQB2D99</strong></div>
+
+            <small>BEMVIVER|SQB2D99|VEICULO_01</small>
+
+          </div>
+
+          <div class="qr-item">
+
+            <img src="./qr-codes/SPW0J16.png" alt="SPW0J16" />
+
+            <div><strong>SPW0J16</strong></div>
+
+            <small>BEMVIVER|SPW0J16|VEICULO_02</small>
+
+          </div>
+
+          <div class="qr-item">
+
+            <img src="./qr-codes/SPV5D33.png" alt="SPV5D33" />
+
+            <div><strong>SPV5D33</strong></div>
+
+            <small>BEMVIVER|SPV5D33|VEICULO_03</small>
+
+          </div>
+
+          <div class="qr-item">
+
+            <img src="./qr-codes/SPV5D04.png" alt="SPV5D04" />
+
+            <div><strong>SPV5D04</strong></div>
+
+            <small>BEMVIVER|SPV5D04|VEICULO_04</small>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    
+  <div class="card" style="margin-top:16px;" data-admin-only>
+    <h3>Controle de Viagens (Saída, Chegada, Percurso, Horário e Motorista)</h3>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:10px;">
+      <form id="formViagemSaida" style="display:flex;flex-direction:column;gap:8px;">
+        <strong>Registrar Saída</strong>
+        <select id="vgVeiculoSaida" required></select>
+        <select id="vgMotoristaSaida" required></select>
+        <input id="vgOrigem" type="text" placeholder="Origem (percurso inicial)" required />
+        <input id="vgDestino" type="text" placeholder="Destino (percurso final)" required />
+        <input id="vgHorarioSaida" type="datetime-local" required />
+        <input id="vgKmSaida" type="number" step="0.1" placeholder="KM de saída" required />
+        <input id="vgObsSaida" type="text" placeholder="Finalidade / observações" />
+        <button type="submit" class="accent">Registrar Saída</button>
+      </form>
+
+      <form id="formViagemChegada" style="display:flex;flex-direction:column;gap:8px;">
+        <strong>Registrar Chegada</strong>
+        <select id="vgViagemAberta" required></select>
+        <input id="vgHorarioChegada" type="datetime-local" required />
+        <input id="vgKmChegada" type="number" step="0.1" placeholder="KM de chegada" required />
+        <input id="vgObsChegada" type="text" placeholder="Observações do percurso / retorno" />
+        <button type="submit">Concluir Chegada</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h3>Histórico de Percursos (Horário, Motorista, Saída e Chegada)</h3>
+    <div id="tabelaViagensPercurso" style="overflow-x:auto;font-size:13px;"></div>
+  </div>
+</section>
+
+
+
+    <!-- OUTRAS ABAS (PLACEHOLDER INTEGRADO) -->
+
+    <section id="tab-pulse" class="tab-panel hidden">
+
+      <div class="card"><h2>Pulse</h2><p id="pulseResumo">Carregando indicadores...</p></div>
+
+    </section>
+
+    <section id="tab-oficina" class="tab-panel hidden">
+
+      <div class="card"><h2>Oficina</h2><p>Use a aba Frota para dar baixa em veículos inativos ou sinistrados.</p></div>
+
+    </section>
+
+    <section id="tab-fluxo" class="tab-panel hidden">
+
+      <div class="card"><h2>Fluxo</h2><p>Consolidado financeiro sincronizado com o Supabase.</p></div>
+
+    </section>
+
+    <section id="tab-api" class="tab-panel hidden">
+
+      <div class="card">
+
+        <h2>API &amp; RLS</h2>
+
+        <p>Projeto Supabase: <code>aigtimkrxaguyvdegxnj</code> • Função ativa: <code>public.is_admin()</code></p>
+
+      </div>
+
+    </section>
+
+  </div>
+
+
+
+  <!-- MODAL EDITAR ABASTECIMENTO -->
+
+  <div id="editModal" class="modal-backdrop hidden">
+
+    <div class="modal">
+
+      <h3>Editar Abastecimento</h3>
+
+      <form id="formEditAbast" class="stack">
+
+        <input id="editId" type="hidden" />
+
+        <input id="editPosto" type="text" placeholder="Posto" required />
+
+        <input id="editLitros" type="number" step="0.01" placeholder="Litros" required />
+
+        <input id="editValor" type="number" step="0.01" placeholder="R$/L" required />
+
+        <input id="editKm" type="number" step="1" placeholder="KM" required />
+
+        <div class="footer">
+
+          <button id="btnCloseEdit" type="button">Cancelar</button>
+
+          <button class="primary" type="submit">Salvar Alterações</button>
+
+        </div>
+
+      </form>
+
+    </div>
+
+  </div>
+
+
+
+  <div id="toast" class="toast hidden"></div>
+
+
+
+  <script type="module">
+
+      import "./js/fleet-driver-suite.js";
+
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    import * as AuthAdmin from "./js/auth-admin.js";
+
+
+
+    const SUPABASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
+
+    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFpZ3RpbWtyeGFndXl2ZGVneG5qIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTgzNjY5NDksImV4cCI6MjExMzk0Mjk0OX0.UhtLLX6tuow5qHbxqdxDnzcoB5RVeQyFpiXmNdb4NYc";
+
+
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+
+
+    const state = {
+
+      session: null,
+
+      isAdmin: true,
+
+      profileName: "",
+
+      veiculos: [],
+
+      abastecimentos: []
+
+    };
+
+
+
+    const $ = (sel) => document.querySelector(sel);
+
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+
+
+
+    function showToast(msg) {
+
+      const el = $("#toast");
+
+      el.textContent = msg;
+
+      el.classList.remove("hidden");
+
+      clearTimeout(showToast._t);
+
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 3600);
+
+    }
+
+
+
+    function applyAdminUI() {
+
+      const badge = $("#authBadge");
+
+      if (state.isAdmin) {
+
+        badge.textContent = `Admin: ${state.profileName || state.userEmail || "Sem sessão"}`;
+
+        badge.className = "badge admin";
+
+        $("#btnOpenLogin").classList.add("hidden");
+
+        $("#btnLogout").classList.remove("hidden");
+
+      } else {
+
+        badge.textContent = "Modo Consulta (Operador)";
+
+        badge.className = "badge guest";
+
+        $("#btnOpenLogin").classList.remove("hidden");
+
+        $("#btnLogout").classList.add("hidden");
+
+      }
+
+
+
+      $$("[data-admin-only]").forEach((el) => {
+
+        el.classList.toggle("hidden", !state.isAdmin);
+
+      });
+
+
+
+      renderVeiculos();
+
+      renderAbastecimentos();
+
+    }
+
+
+
     async function refreshSession() {
       try {
         const { data } = await supabase.auth.getSession();
@@ -564,506 +1124,1148 @@
         state.profileName = "";
       }
       applyAdminUI();
-    }
-
-    async function loadData() {
-      const { data: veics, error: vErr } = await supabase
-        .from("veiculos")
-        .select("*")
-        .order("nome", { ascending: true });
-
-      if (!vErr && veics) {
-        state.veiculos = veics;
-      } else {
-        state.veiculos = [
-          { id: "v1", codigo: "VEICULO_01", placa: "SQB2D99", modelo: "Hilux", status: "ativo" },
-          { id: "v2", codigo: "VEICULO_02", placa: "SPW0J16", modelo: "Ambulância", status: "ativo" },
-          { id: "v3", codigo: "VEICULO_03", placa: "SPV5D33", modelo: "Duster 1.6", status: "ativo" },
-          { id: "v4", codigo: "VEICULO_04", placa: "SPV5D04", modelo: "Duster 1.6", status: "ativo" }
-        ];
-      }
-
-      const { data: abast, error: aErr } = await supabase
-        .from("abastecimentos")
-        .select("*")
-        .order("data_abastecimento", { ascending: false })
-        .limit(100);
-
-      if (!aErr && abast) {
-        state.abastecimentos = abast;
-      }
-
-      const ativos = state.veiculos.filter((v) => (v.status || "ativo") === "ativo");
-      $("#abastVeiculo").innerHTML = ativos
-        .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
-        .join("");
-
-      $("#pulseResumo").textContent =
-        `Veículos ativos: ${ativos.length} de ${state.veiculos.length} • Abastecimentos carregados: ${state.abastecimentos.length}`;
-
-      renderVeiculos();
-      renderAbastecimentos();
-    }
-
-    function renderVeiculos() {
-      const tbody = $("#tbodyVeiculos");
-      tbody.innerHTML = state.veiculos.map((v) => {
-        const status = v.status || "ativo";
-        const badgeClass = status === "baixado" ? "status-baixado" : "status-ativo";
-        const actions = state.isAdmin
-          ? `<td class="row-actions">
-               ${status === "ativo"
-                 ? `<button class="warn" data-baixa="${v.id}" type="button">Dar baixa</button>`
-                 : `<button data-reativar="${v.id}" type="button">Reativar</button>`}
-             </td>`
-          : `<td class="hidden"></td>`;
-
-        return `
-          <tr>
-            <td>${v.codigo ?? ""}</td>
-            <td>${v.placa ?? ""}</td>
-            <td>${v.modelo ?? ""}</td>
-            <td><span class="status-pill ${badgeClass}">${status}</span></td>
-            <td>${v.motivo_baixa ?? "—"}</td>
-            ${actions}
-          </tr>
-        `;
-      }).join("");
-    }
-
-    function renderAbastecimentos() {
-      const tbody = $("#tbodyAbastecimentos");
-      tbody.innerHTML = state.abastecimentos.map((r) => {
-        const veic = state.veiculos.find((v) => v.id === r.veiculo_id);
-        const veicLabel = veic ? `${veic.codigo} (${veic.placa})` : (r.veiculo_label || r.veiculo_id || "—");
-        const litros = Number(r.litros || 0);
-        const valor = Number(r.valor_litro || r.preco_litro || 0);
-        const total = Number(r.total || litros * valor);
-
-        const actions = state.isAdmin
-          ? `<td class="row-actions">
-               <button data-edit="${r.id}" type="button">Editar</button>
-               <button class="danger" data-del="${r.id}" type="button">Excluir</button>
-             </td>`
-          : `<td class="hidden"></td>`;
-
-        return `
-          <tr>
-            <td>${r.data_hora || r.data || ""}</td>
-            <td>${veicLabel}</td>
-            <td>${r.posto || ""}</td>
-            <td>${r.combustivel || ""}</td>
-            <td>${litros.toFixed(2)}</td>
-            <td>R$ ${valor.toFixed(2)}</td>
-            <td>R$ ${total.toFixed(2)}</td>
-            <td>${r.km ?? ""}</td>
-            ${actions}
-          </tr>
-        `;
-      }).join("");
-    }
-
-    // Tabs
-    $$(".tab-btn").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        $$(".tab-btn").forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        const target = btn.dataset.tab;
-        $$(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${target}`));
-      });
-    });
-
-    // Auth modal (guardas defensivas para evitar quebra caso o ID não exista)
-    const btnOpenLogin = $("#btnOpenLogin");
-    const btnCloseLogin = $("#btnCloseLogin");
-    const loginModal = $("#loginModal");
-    const formLoginAdmin = $("#formLoginAdmin");
-    if (btnOpenLogin && loginModal) { btnOpenLogin.addEventListener("click", () => loginModal.classList.remove("hidden")); }
-    if (btnCloseLogin && loginModal) { btnCloseLogin.addEventListener("click", () => loginModal.classList.add("hidden")); }
-    if (formLoginAdmin) { formLoginAdmin.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        const email = $("#loginEmail").value.trim();
-        const senha = $("#loginSenha").value;
-        if (typeof AuthAdmin.signInAdmin === "function") {
-          await AuthAdmin.signInAdmin(supabase, email, senha);
-        } else {
-          const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
-          if (error) throw error;
-        }
-        $("#loginModal").classList.add("hidden");
-        $("#loginSenha").value = "";
-        await refreshSession();
-        showToast("Sessão administrativa ativa.");
-      } catch (err) {
-        showToast(`Falha no login: ${err.message}`);
-      }
-    });
-    }
-
-    $("#btnLogout").addEventListener("click", async () => {
-      await supabase.auth.signOut();
-      await refreshSession();
-      showToast("Sessão encerrada.");
-    });
-
-    // Novo abastecimento
-    $("#formAbastecimento").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const litros = Number($("#abastLitros").value);
-      const valor = Number($("#abastValor").value);
-      const payload = {
-        veiculo_id: $("#abastVeiculo").value,
-        data_hora: `${$("#abastData").value} ${$("#abastHora").value}`,
-        combustivel: $("#abastCombustivel").value,
-        posto: $("#abastPosto").value.trim(),
-        litros,
-        valor_litro: valor,
-        total: Number((litros * valor).toFixed(2)),
-        km: Number($("#abastKm").value)
-      };
-
-      const { error } = await supabase.from("abastecimentos").insert([payload]);
-      if (error) {
-        showToast(`Erro ao salvar: ${error.message}`);
-        return;
-      }
-      e.target.reset();
-      showToast("Abastecimento salvo.");
-      await loadData();
-    });
-
-    // Novo veículo (admin)
-    $("#formNovoVeiculo").addEventListener("submit", async (e) => {
-      e.preventDefault();
-            try {
-        const veic = {
-          codigo: $("#veicCodigo").value.trim().toUpperCase(),
-          placa: $("#veicPlaca").value.trim().toUpperCase(),
-          modelo: $("#veicModelo").value.trim(),
-          status: "ativo"
-        };
-        if (typeof AuthAdmin.adicionarVeiculo === "function") {
-          await AuthAdmin.adicionarVeiculo(supabase, veic);
-        } else {
-          const { error } = await supabase.from("veiculos").insert([veic]);
-          if (error) throw error;
-        }
-        e.target.reset();
-        showToast("Veículo adicionado.");
-        await loadData();
-      } catch (err) {
-        showToast(`Erro ao cadastrar veículo: ${err.message}`);
-      }
-    });
-
-    // Baixa / Reativar veículo (admin)
-    $("#tbodyVeiculos").addEventListener("click", async (e) => {
-            const baixaId = e.target.dataset.baixa;
-      const reativarId = e.target.dataset.reativar;
-
-      if (baixaId) {
-        const motivo = prompt("Motivo da baixa do veículo:");
-        if (!motivo) return;
-        try {
-          if (typeof AuthAdmin.darBaixaVeiculo === "function") {
-            await AuthAdmin.darBaixaVeiculo(supabase, baixaId, motivo);
-          } else {
-            const { error } = await supabase
-              .from("veiculos")
-              .update({ status: "baixado", motivo_baixa: motivo, baixado_em: new Date().toISOString() })
-              .eq("id", baixaId);
-            if (error) throw error;
-          }
-          showToast("Baixa registrada.");
-          await loadData();
-        } catch (err) {
-          showToast(`Erro na baixa: ${err.message}`);
-        }
-      }
-
-      if (reativarId) {
-        const { error } = await supabase
-          .from("veiculos")
-          .update({ status: "ativo", motivo_baixa: null, baixado_em: null })
-          .eq("id", reativarId);
-        if (error) return showToast(`Erro ao reativar: ${error.message}`);
-        showToast("Veículo reativado.");
-        await loadData();
-      }
-    });
-
-    // Editar / Excluir abastecimento (admin)
-    $("#tbodyAbastecimentos").addEventListener("click", async (e) => {
-            const editId = e.target.dataset.edit;
-      const delId = e.target.dataset.del;
-
-      if (editId) {
-        const row = state.abastecimentos.find((r) => String(r.id) === String(editId));
-        if (!row) return;
-        $("#editId").value = row.id;
-        $("#editPosto").value = row.posto || "";
-        $("#editLitros").value = row.litros || "";
-        $("#editValor").value = row.valor_litro || row.preco_litro || "";
-        $("#editKm").value = row.km || "";
-        $("#editModal").classList.remove("hidden");
-      }
-
-      if (delId) {
-        if (!confirm("Excluir este registro de abastecimento?")) return;
-        try {
-          if (typeof AuthAdmin.excluirRegistro === "function") {
-            await AuthAdmin.excluirRegistro(supabase, "abastecimentos", delId);
-          } else {
-            const { error } = await supabase.from("abastecimentos").delete().eq("id", delId);
-            if (error) throw error;
-          }
-          showToast("Registro excluído.");
-          await loadData();
-        } catch (err) {
-          showToast(`Erro ao excluir: ${err.message}`);
-        }
-      }
-    });
-
-    $("#btnCloseEdit").addEventListener("click", () => $("#editModal").classList.add("hidden"));
-
-    $("#formEditAbast").addEventListener("submit", async (e) => {
-      e.preventDefault();
-            const id = $("#editId").value;
-      const litros = Number($("#editLitros").value);
-      const valor = Number($("#editValor").value);
-      const patch = {
-        posto: $("#editPosto").value.trim(),
-        litros,
-        valor_litro: valor,
-        total: Number((litros * valor).toFixed(2)),
-        km: Number($("#editKm").value)
-      };
-
-      try {
-        if (typeof AuthAdmin.atualizarRegistro === "function") {
-          await AuthAdmin.atualizarRegistro(supabase, "abastecimentos", id, patch);
-        } else {
-          const { error } = await supabase.from("abastecimentos").update(patch).eq("id", id);
-          if (error) throw error;
-        }
-        $("#editModal").classList.add("hidden");
-        showToast("Registro atualizado.");
-        await loadData();
-      } catch (err) {
-        showToast(`Erro ao atualizar: ${err.message}`);
-      }
-    });
-
-    // CSV simples
-    $("#btnExportCsv").addEventListener("click", () => {
-      const headers = ["data_abastecimento", "veiculo_id", "posto", "combustivel", "litros", "valor_litro", "total", "km"];
-      const lines = [
-        headers.join(";"),
-        ...state.abastecimentos.map((r) => headers.map((h) => JSON.stringify(r[h] ?? "")).join(";"))
-      ];
-      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "abastecimentos-fleet-pulse.csv";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
-    // auth desativado
-
-    await refreshSession();
-    await loadData();
-  
-import {
-  agoraParaDatetimeLocal,
-  listarViagens,
-  registrarSaidaViagem,
-  fecharViagem,
-  excluirViagem,
-  renderTabelaViagens
-} from "./js/viagens-fechamento.js";
-
-state.viagens = state.viagens || [];
-
-function preencherSelectViagens() {
-  const ativos = (state.veiculos || []).filter((v) => (v.status || "ativo") === "ativo");
-  const select = document.querySelector("#viagemVeiculo");
-  if (!select) return;
-  select.innerHTML = ativos
-    .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
-    .join("");
-  const saidaInput = document.querySelector("#viagemSaidaEm");
-  if (saidaInput && !saidaInput.value) {
-    saidaInput.value = agoraParaDatetimeLocal();
-  }
-}
-
-async function carregarViagens() {
-  try {
-    state.viagens = await listarViagens(supabase, state.veiculos || []);
-  } catch (err) {
-    console.warn("Falha ao carregar viagens:", err.message);
-    state.viagens = [];
-  }
-  renderTabelaViagens(document.querySelector("#tbodyViagens"), state.viagens, { isAdmin: Boolean(state.isAdmin) });
-}
-
-function abrirModalFecharViagem(viagem) {
-  document.querySelector("#viagemIdFechar").value = viagem.id;
-  document.querySelector("#viagemKmIni").value = viagem.km_inicial ?? 0;
-  document.querySelector("#viagemKmFinal").value = viagem.km_atual ?? viagem.km_inicial ?? "";
-  document.querySelector("#viagemObsChegada").value = viagem.observacao_chegada || "";
-  document.querySelector("#viagemChegadaEm").value = agoraParaDatetimeLocal();
-  document.querySelector("#fecharViagemResumo").textContent =
-    `${viagem.veiculo_label} • Motorista: ${viagem.motorista || "—"} • KM inicial: ${viagem.km_inicial ?? 0}`;
-  document.querySelector("#fecharViagemModal").classList.remove("hidden");
-}
-
-document.querySelector("#formSaidaViagem")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    await registrarSaidaViagem(supabase, {
-      veiculo_id: document.querySelector("#viagemVeiculo").value,
-      motorista: document.querySelector("#viagemMotorista").value,
-      saida_em: document.querySelector("#viagemSaidaEm").value,
-      km_inicial: document.querySelector("#viagemKmInicial").value,
-      trajeto: document.querySelector("#viagemTrajeto").value
-    });
-    e.target.reset();
-    document.querySelector("#viagemSaidaEm").value = agoraParaDatetimeLocal();
-    if (typeof showToast === "function") showToast("Saída de viagem registrada.");
-    await carregarViagens();
-  } catch (err) {
-    if (typeof showToast === "function") showToast(`Erro ao registrar saída: ${err.message}`);
-  }
-});
-
-document.querySelector("#tbodyViagens")?.addEventListener("click", async (e) => {
-  const fecharId = e.target.dataset.fecharViagem;
-  const excluirId = e.target.dataset.excluirViagem;
-
-  if (fecharId) {
-    const viagem = state.viagens.find((v) => String(v.id) === String(fecharId));
-    if (viagem) abrirModalFecharViagem(viagem);
-  }
-
-  if (excluirId) {
-    if (!confirm("Excluir esta viagem encerrada?")) return;
-    try {
-      await excluirViagem(supabase, excluirId);
-      if (typeof showToast === "function") showToast("Viagem excluída.");
-      await carregarViagens();
-    } catch (err) {
-      if (typeof showToast === "function") showToast(`Erro ao excluir viagem: ${err.message}`);
-    }
-  }
-});
-
-document.querySelector("#btnCancelarFecharViagem")?.addEventListener("click", () => {
-  document.querySelector("#fecharViagemModal").classList.add("hidden");
-});
-
-document.querySelector("#formFecharViagem")?.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  try {
-    await fecharViagem(supabase, {
-      id: document.querySelector("#viagemIdFechar").value,
-      kmInicial: document.querySelector("#viagemKmIni").value,
-      chegadaLocal: document.querySelector("#viagemChegadaEm").value,
-      kmFinal: document.querySelector("#viagemKmFinal").value,
-      obs: document.querySelector("#viagemObsChegada").value
-    });
-    document.querySelector("#fecharViagemModal").classList.add("hidden");
-    if (typeof showToast === "function") showToast("Viagem encerrada com sucesso.");
-    if (typeof loadData === "function") await loadData();
-    await carregarViagens();
-  } catch (err) {
-    if (typeof showToast === "function") showToast(`Erro ao fechar viagem: ${err.message}`);
-  }
-});
-
-preencherSelectViagens();
-await carregarViagens();
-
-if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
-  const hashTemRecovery = window.location.hash.includes("type=recovery") || window.location.hash.includes("access_token=");
-  if (hashTemRecovery) {
-    document.querySelector("#recoveryModal")?.classList.remove("hidden");
-  }
-
-  supabase.auth.onAuthStateChange((event) => {
-    if (event === "PASSWORD_RECOVERY") {
-      document.querySelector("#recoveryModal")?.classList.remove("hidden");
-    }
-  });
-
-  document.querySelector("#btnCancelarRecovery")?.addEventListener("click", () => {
-    document.querySelector("#recoveryModal")?.classList.add("hidden");
-  });
-
-  document.querySelector("#formNovaSenha")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const s1 = document.querySelector("#novaSenhaInput")?.value || "";
-    const s2 = document.querySelector("#confirmaSenhaInput")?.value || "";
-    if (s1.length < 6 || s1 !== s2) {
-      if (typeof showToast === "function") showToast("As palavras-passe têm de coincidir (mín. 6 caracteres).");
-      return;
-    }
-    try {
-      const { error } = await supabase.auth.updateUser({ password: s1 });
-      if (error) throw error;
-      document.querySelector("#recoveryModal")?.classList.add("hidden");
-      history.replaceState(null, "", window.location.pathname);
-      if (typeof showToast === "function") showToast("Palavra-passe atualizada com sucesso.");
-    } catch (err) {
-      if (typeof showToast === "function") showToast("Erro ao atualizar senha: " + err.message);
-    }
-  });
-}</script>
-<div id="fecharViagemModal" class="modal-backdrop hidden">
-  <div class="modal">
-    <h3>Fechar Viagem</h3>
-    <p id="fecharViagemResumo">Confirme a chegada e o KM final.</p>
-    <form id="formFecharViagem" class="stack">
-      <input id="viagemIdFechar" type="hidden" />
-      <input id="viagemKmIni" type="hidden" />
-      <label>
-        Data e hora de chegada
-        <input id="viagemChegadaEm" type="datetime-local" required />
-      </label>
-      <label>
-        KM final
-        <input id="viagemKmFinal" type="number" min="0" step="1" required />
-      </label>
-      <label>
-        Observações de retorno
-        <textarea id="viagemObsChegada" rows="2" placeholder="Ex.: retorno sem intercorrências"></textarea>
-      </label>
-      <div class="footer">
-        <button id="btnCancelarFecharViagem" type="button">Cancelar</button>
-        <button class="primary" type="submit">Confirmar Fechamento</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-
-<div id="recoveryModal" class="modal-backdrop hidden">
-  <div class="modal">
-    <h3>Definir nova palavra-passe</h3>
-    <p>Conta: fazendafiladelfiamarquinhos@gmail.com</p>
-    <form id="formNovaSenha" class="stack">
-      <input id="novaSenhaInput" type="password" minlength="6" placeholder="Nova palavra-passe" required />
-      <input id="confirmaSenhaInput" type="password" minlength="6" placeholder="Confirmar palavra-passe" required />
-      <div class="row">
-        <button type="button" id="btnCancelarRecovery">Cancelar</button>
-        <button type="submit" id="btnSalvarRecovery">Guardar senha</button>
-      </div>
-    </form>
-  </div>
+    }
+
+
+
+    async function loadData() {
+
+      const { data: veics, error: vErr } = await supabase
+
+        .from("veiculos")
+
+        .select("*")
+
+        .order("nome", { ascending: true });
+
+
+
+      if (!vErr && veics) {
+
+        state.veiculos = veics;
+
+      } else {
+
+        state.veiculos = [
+
+          { id: "v1", codigo: "VEICULO_01", placa: "SQB2D99", modelo: "Hilux", status: "ativo" },
+
+          { id: "v2", codigo: "VEICULO_02", placa: "SPW0J16", modelo: "Ambulância", status: "ativo" },
+
+          { id: "v3", codigo: "VEICULO_03", placa: "SPV5D33", modelo: "Duster 1.6", status: "ativo" },
+
+          { id: "v4", codigo: "VEICULO_04", placa: "SPV5D04", modelo: "Duster 1.6", status: "ativo" }
+
+        ];
+
+      }
+
+
+
+      const { data: abast, error: aErr } = await supabase
+
+        .from("abastecimentos")
+
+        .select("*")
+
+        .order("data_abastecimento", { ascending: false })
+
+        .limit(100);
+
+
+
+      if (!aErr && abast) {
+
+        state.abastecimentos = abast;
+
+      }
+
+
+
+      const ativos = state.veiculos.filter((v) => (v.status || "ativo") === "ativo");
+
+      $("#abastVeiculo").innerHTML = ativos
+
+        .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
+
+        .join("");
+
+
+
+      $("#pulseResumo").textContent =
+
+        `Veículos ativos: ${ativos.length} de ${state.veiculos.length} • Abastecimentos carregados: ${state.abastecimentos.length}`;
+
+
+
+      renderVeiculos();
+
+      renderAbastecimentos();
+
+    }
+
+
+
+    function renderVeiculos() {
+
+      const tbody = $("#tbodyVeiculos");
+
+      tbody.innerHTML = state.veiculos.map((v) => {
+
+        const status = v.status || "ativo";
+
+        const badgeClass = status === "baixado" ? "status-baixado" : "status-ativo";
+
+        const actions = state.isAdmin
+
+          ? `<td class="row-actions">
+
+               ${status === "ativo"
+
+                 ? `<button class="warn" data-baixa="${v.id}" type="button">Dar baixa</button>`
+
+                 : `<button data-reativar="${v.id}" type="button">Reativar</button>`}
+
+             </td>`
+
+          : `<td class="hidden"></td>`;
+
+
+
+        return `
+
+          <tr>
+
+            <td>${v.codigo ?? ""}</td>
+
+            <td>${v.placa ?? ""}</td>
+
+            <td>${v.modelo ?? ""}</td>
+
+            <td><span class="status-pill ${badgeClass}">${status}</span></td>
+
+            <td>${v.motivo_baixa ?? "—"}</td>
+
+            ${actions}
+
+          </tr>
+
+        `;
+
+      }).join("");
+
+    }
+
+
+
+    function renderAbastecimentos() {
+
+      const tbody = $("#tbodyAbastecimentos");
+
+      tbody.innerHTML = state.abastecimentos.map((r) => {
+
+        const veic = state.veiculos.find((v) => v.id === r.veiculo_id);
+
+        const veicLabel = veic ? `${veic.codigo} (${veic.placa})` : (r.veiculo_label || r.veiculo_id || "—");
+
+        const litros = Number(r.litros || 0);
+
+        const valor = Number(r.valor_litro || r.preco_litro || 0);
+
+        const total = Number(r.total || litros * valor);
+
+
+
+        const actions = state.isAdmin
+
+          ? `<td class="row-actions">
+
+               <button data-edit="${r.id}" type="button">Editar</button>
+
+               <button class="danger" data-del="${r.id}" type="button">Excluir</button>
+
+             </td>`
+
+          : `<td class="hidden"></td>`;
+
+
+
+        return `
+
+          <tr>
+
+            <td>${r.data_hora || r.data || ""}</td>
+
+            <td>${veicLabel}</td>
+
+            <td>${r.posto || ""}</td>
+
+            <td>${r.combustivel || ""}</td>
+
+            <td>${litros.toFixed(2)}</td>
+
+            <td>R$ ${valor.toFixed(2)}</td>
+
+            <td>R$ ${total.toFixed(2)}</td>
+
+            <td>${r.km ?? ""}</td>
+
+            ${actions}
+
+          </tr>
+
+        `;
+
+      }).join("");
+
+    }
+
+
+
+    // Tabs
+
+    $$(".tab-btn").forEach((btn) => {
+
+      btn.addEventListener("click", () => {
+
+        $$(".tab-btn").forEach((b) => b.classList.remove("active"));
+
+        btn.classList.add("active");
+
+        const target = btn.dataset.tab;
+
+        $$(".tab-panel").forEach((p) => p.classList.toggle("hidden", p.id !== `tab-${target}`));
+
+      });
+
+    });
+
+
+
+    // Auth modal (guardas defensivas para evitar quebra caso o ID não exista)
+
+    const btnOpenLogin = $("#btnOpenLogin");
+
+    const btnCloseLogin = $("#btnCloseLogin");
+
+    const loginModal = $("#loginModal");
+
+    const formLoginAdmin = $("#formLoginAdmin");
+
+    if (btnOpenLogin && loginModal) { btnOpenLogin.addEventListener("click", () => loginModal.classList.remove("hidden")); }
+
+    if (btnCloseLogin && loginModal) { btnCloseLogin.addEventListener("click", () => loginModal.classList.add("hidden")); }
+
+    if (formLoginAdmin) { formLoginAdmin.addEventListener("submit", async (e) => {
+
+      e.preventDefault();
+
+      try {
+
+        const email = $("#loginEmail").value.trim();
+
+        const senha = $("#loginSenha").value;
+
+        if (typeof AuthAdmin.signInAdmin === "function") {
+
+          await AuthAdmin.signInAdmin(supabase, email, senha);
+
+        } else {
+
+          const { error } = await supabase.auth.signInWithPassword({ email, password: senha });
+
+          if (error) throw error;
+
+        }
+
+        $("#loginModal").classList.add("hidden");
+
+        $("#loginSenha").value = "";
+
+        await refreshSession();
+    await syncViagensPercurso();
+
+        showToast("Sessão administrativa ativa.");
+
+      } catch (err) {
+
+        showToast(`Falha no login: ${err.message}`);
+
+      }
+
+    });
+
+    }
+
+
+
+    $("#btnLogout").addEventListener("click", async () => {
+
+      await supabase.auth.signOut();
+
+      await refreshSession();
+
+      showToast("Sessão encerrada.");
+
+    });
+
+
+
+    // Novo abastecimento
+
+    $("#formAbastecimento").addEventListener("submit", async (e) => {
+
+      e.preventDefault();
+
+      const litros = Number($("#abastLitros").value);
+
+      const valor = Number($("#abastValor").value);
+
+      const payload = {
+
+        veiculo_id: $("#abastVeiculo").value,
+
+        data_hora: `${$("#abastData").value} ${$("#abastHora").value}`,
+
+        combustivel: $("#abastCombustivel").value,
+
+        posto: $("#abastPosto").value.trim(),
+
+        litros,
+
+        valor_litro: valor,
+
+        total: Number((litros * valor).toFixed(2)),
+
+        km: Number($("#abastKm").value)
+
+      };
+
+
+
+      const { error } = await supabase.from("abastecimentos").insert([payload]);
+
+      if (error) {
+
+        showToast(`Erro ao salvar: ${error.message}`);
+
+        return;
+
+      }
+
+      e.target.reset();
+
+      showToast("Abastecimento salvo.");
+
+      await loadData();
+
+    });
+
+
+
+    // Novo veículo (admin)
+
+    $("#formNovoVeiculo").addEventListener("submit", async (e) => {
+
+      e.preventDefault();
+
+            try {
+
+        const veic = {
+
+          codigo: $("#veicCodigo").value.trim().toUpperCase(),
+
+          placa: $("#veicPlaca").value.trim().toUpperCase(),
+
+          modelo: $("#veicModelo").value.trim(),
+
+          status: "ativo"
+
+        };
+
+        if (typeof AuthAdmin.adicionarVeiculo === "function") {
+
+          await AuthAdmin.adicionarVeiculo(supabase, veic);
+
+        } else {
+
+          const { error } = await supabase.from("veiculos").insert([veic]);
+
+          if (error) throw error;
+
+        }
+
+        e.target.reset();
+
+        showToast("Veículo adicionado.");
+
+        await loadData();
+
+      } catch (err) {
+
+        showToast(`Erro ao cadastrar veículo: ${err.message}`);
+
+      }
+
+    });
+
+
+
+    // Baixa / Reativar veículo (admin)
+
+    $("#tbodyVeiculos").addEventListener("click", async (e) => {
+
+            const baixaId = e.target.dataset.baixa;
+
+      const reativarId = e.target.dataset.reativar;
+
+
+
+      if (baixaId) {
+
+        const motivo = prompt("Motivo da baixa do veículo:");
+
+        if (!motivo) return;
+
+        try {
+
+          if (typeof AuthAdmin.darBaixaVeiculo === "function") {
+
+            await AuthAdmin.darBaixaVeiculo(supabase, baixaId, motivo);
+
+          } else {
+
+            const { error } = await supabase
+
+              .from("veiculos")
+
+              .update({ status: "baixado", motivo_baixa: motivo, baixado_em: new Date().toISOString() })
+
+              .eq("id", baixaId);
+
+            if (error) throw error;
+
+          }
+
+          showToast("Baixa registrada.");
+
+          await loadData();
+
+        } catch (err) {
+
+          showToast(`Erro na baixa: ${err.message}`);
+
+        }
+
+      }
+
+
+
+      if (reativarId) {
+
+        const { error } = await supabase
+
+          .from("veiculos")
+
+          .update({ status: "ativo", motivo_baixa: null, baixado_em: null })
+
+          .eq("id", reativarId);
+
+        if (error) return showToast(`Erro ao reativar: ${error.message}`);
+
+        showToast("Veículo reativado.");
+
+        await loadData();
+
+      }
+
+    });
+
+
+
+    // Editar / Excluir abastecimento (admin)
+
+    $("#tbodyAbastecimentos").addEventListener("click", async (e) => {
+
+            const editId = e.target.dataset.edit;
+
+      const delId = e.target.dataset.del;
+
+
+
+      if (editId) {
+
+        const row = state.abastecimentos.find((r) => String(r.id) === String(editId));
+
+        if (!row) return;
+
+        $("#editId").value = row.id;
+
+        $("#editPosto").value = row.posto || "";
+
+        $("#editLitros").value = row.litros || "";
+
+        $("#editValor").value = row.valor_litro || row.preco_litro || "";
+
+        $("#editKm").value = row.km || "";
+
+        $("#editModal").classList.remove("hidden");
+
+      }
+
+
+
+      if (delId) {
+
+        if (!confirm("Excluir este registro de abastecimento?")) return;
+
+        try {
+
+          if (typeof AuthAdmin.excluirRegistro === "function") {
+
+            await AuthAdmin.excluirRegistro(supabase, "abastecimentos", delId);
+
+          } else {
+
+            const { error } = await supabase.from("abastecimentos").delete().eq("id", delId);
+
+            if (error) throw error;
+
+          }
+
+          showToast("Registro excluído.");
+
+          await loadData();
+
+        } catch (err) {
+
+          showToast(`Erro ao excluir: ${err.message}`);
+
+        }
+
+      }
+
+    });
+
+
+
+    $("#btnCloseEdit").addEventListener("click", () => $("#editModal").classList.add("hidden"));
+
+
+
+    $("#formEditAbast").addEventListener("submit", async (e) => {
+
+      e.preventDefault();
+
+            const id = $("#editId").value;
+
+      const litros = Number($("#editLitros").value);
+
+      const valor = Number($("#editValor").value);
+
+      const patch = {
+
+        posto: $("#editPosto").value.trim(),
+
+        litros,
+
+        valor_litro: valor,
+
+        total: Number((litros * valor).toFixed(2)),
+
+        km: Number($("#editKm").value)
+
+      };
+
+
+
+      try {
+
+        if (typeof AuthAdmin.atualizarRegistro === "function") {
+
+          await AuthAdmin.atualizarRegistro(supabase, "abastecimentos", id, patch);
+
+        } else {
+
+          const { error } = await supabase.from("abastecimentos").update(patch).eq("id", id);
+
+          if (error) throw error;
+
+        }
+
+        $("#editModal").classList.add("hidden");
+
+        showToast("Registro atualizado.");
+
+        await loadData();
+
+      } catch (err) {
+
+        showToast(`Erro ao atualizar: ${err.message}`);
+
+      }
+
+    });
+
+
+
+    // CSV simples
+
+    $("#btnExportCsv").addEventListener("click", () => {
+
+      const headers = ["data_abastecimento", "veiculo_id", "posto", "combustivel", "litros", "valor_litro", "total", "km"];
+
+      const lines = [
+
+        headers.join(";"),
+
+        ...state.abastecimentos.map((r) => headers.map((h) => JSON.stringify(r[h] ?? "")).join(";"))
+
+      ];
+
+      const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+
+      const url = URL.createObjectURL(blob);
+
+      const a = document.createElement("a");
+
+      a.href = url;
+
+      a.download = "abastecimentos-fleet-pulse.csv";
+
+      a.click();
+
+      URL.revokeObjectURL(url);
+
+    });
+
+
+
+    // auth desativado
+
+
+
+    await refreshSession();
+
+    await loadData();
+
+  
+
+import {
+
+  agoraParaDatetimeLocal,
+
+  listarViagens,
+
+  registrarSaidaViagem,
+
+  fecharViagem,
+
+  excluirViagem,
+
+  renderTabelaViagens
+
+} from "./js/viagens-fechamento.js";
+
+
+
+state.viagens = state.viagens || [];
+
+
+
+function preencherSelectViagens() {
+
+  const ativos = (state.veiculos || []).filter((v) => (v.status || "ativo") === "ativo");
+
+  const select = document.querySelector("#viagemVeiculo");
+
+  if (!select) return;
+
+  select.innerHTML = ativos
+
+    .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
+
+    .join("");
+
+  const saidaInput = document.querySelector("#viagemSaidaEm");
+
+  if (saidaInput && !saidaInput.value) {
+
+    saidaInput.value = agoraParaDatetimeLocal();
+
+  }
+
+}
+
+
+
+async function carregarViagens() {
+
+  try {
+
+    state.viagens = await listarViagens(supabase, state.veiculos || []);
+
+  } catch (err) {
+
+    console.warn("Falha ao carregar viagens:", err.message);
+
+    state.viagens = [];
+
+  }
+
+  renderTabelaViagens(document.querySelector("#tbodyViagens"), state.viagens, { isAdmin: Boolean(state.isAdmin) });
+
+}
+
+
+
+function abrirModalFecharViagem(viagem) {
+
+  document.querySelector("#viagemIdFechar").value = viagem.id;
+
+  document.querySelector("#viagemKmIni").value = viagem.km_inicial ?? 0;
+
+  document.querySelector("#viagemKmFinal").value = viagem.km_atual ?? viagem.km_inicial ?? "";
+
+  document.querySelector("#viagemObsChegada").value = viagem.observacao_chegada || "";
+
+  document.querySelector("#viagemChegadaEm").value = agoraParaDatetimeLocal();
+
+  document.querySelector("#fecharViagemResumo").textContent =
+
+    `${viagem.veiculo_label} • Motorista: ${viagem.motorista || "—"} • KM inicial: ${viagem.km_inicial ?? 0}`;
+
+  document.querySelector("#fecharViagemModal").classList.remove("hidden");
+
+}
+
+
+
+document.querySelector("#formSaidaViagem")?.addEventListener("submit", async (e) => {
+
+  e.preventDefault();
+
+  try {
+
+    await registrarSaidaViagem(supabase, {
+
+      veiculo_id: document.querySelector("#viagemVeiculo").value,
+
+      motorista: document.querySelector("#viagemMotorista").value,
+
+      saida_em: document.querySelector("#viagemSaidaEm").value,
+
+      km_inicial: document.querySelector("#viagemKmInicial").value,
+
+      trajeto: document.querySelector("#viagemTrajeto").value
+
+    });
+
+    e.target.reset();
+
+    document.querySelector("#viagemSaidaEm").value = agoraParaDatetimeLocal();
+
+    if (typeof showToast === "function") showToast("Saída de viagem registrada.");
+
+    await carregarViagens();
+
+  } catch (err) {
+
+    if (typeof showToast === "function") showToast(`Erro ao registrar saída: ${err.message}`);
+
+  }
+
+});
+
+
+
+document.querySelector("#tbodyViagens")?.addEventListener("click", async (e) => {
+
+  const fecharId = e.target.dataset.fecharViagem;
+
+  const excluirId = e.target.dataset.excluirViagem;
+
+
+
+  if (fecharId) {
+
+    const viagem = state.viagens.find((v) => String(v.id) === String(fecharId));
+
+    if (viagem) abrirModalFecharViagem(viagem);
+
+  }
+
+
+
+  if (excluirId) {
+
+    if (!confirm("Excluir esta viagem encerrada?")) return;
+
+    try {
+
+      await excluirViagem(supabase, excluirId);
+
+      if (typeof showToast === "function") showToast("Viagem excluída.");
+
+      await carregarViagens();
+
+    } catch (err) {
+
+      if (typeof showToast === "function") showToast(`Erro ao excluir viagem: ${err.message}`);
+
+    }
+
+  }
+
+});
+
+
+
+document.querySelector("#btnCancelarFecharViagem")?.addEventListener("click", () => {
+
+  document.querySelector("#fecharViagemModal").classList.add("hidden");
+
+});
+
+
+
+document.querySelector("#formFecharViagem")?.addEventListener("submit", async (e) => {
+
+  e.preventDefault();
+
+  try {
+
+    await fecharViagem(supabase, {
+
+      id: document.querySelector("#viagemIdFechar").value,
+
+      kmInicial: document.querySelector("#viagemKmIni").value,
+
+      chegadaLocal: document.querySelector("#viagemChegadaEm").value,
+
+      kmFinal: document.querySelector("#viagemKmFinal").value,
+
+      obs: document.querySelector("#viagemObsChegada").value
+
+    });
+
+    document.querySelector("#fecharViagemModal").classList.add("hidden");
+
+    if (typeof showToast === "function") showToast("Viagem encerrada com sucesso.");
+
+    if (typeof loadData === "function") await loadData();
+
+    await carregarViagens();
+
+  } catch (err) {
+
+    if (typeof showToast === "function") showToast(`Erro ao fechar viagem: ${err.message}`);
+
+  }
+
+});
+
+
+
+preencherSelectViagens();
+
+await carregarViagens();
+
+
+
+if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
+
+  const hashTemRecovery = window.location.hash.includes("type=recovery") || window.location.hash.includes("access_token=");
+
+  if (hashTemRecovery) {
+
+    document.querySelector("#recoveryModal")?.classList.remove("hidden");
+
+  }
+
+
+
+  supabase.auth.onAuthStateChange((event) => {
+
+    if (event === "PASSWORD_RECOVERY") {
+
+      document.querySelector("#recoveryModal")?.classList.remove("hidden");
+
+    }
+
+  });
+
+
+
+  document.querySelector("#btnCancelarRecovery")?.addEventListener("click", () => {
+
+    document.querySelector("#recoveryModal")?.classList.add("hidden");
+
+  });
+
+
+
+  document.querySelector("#formNovaSenha")?.addEventListener("submit", async (e) => {
+
+    e.preventDefault();
+
+    const s1 = document.querySelector("#novaSenhaInput")?.value || "";
+
+    const s2 = document.querySelector("#confirmaSenhaInput")?.value || "";
+
+    if (s1.length < 6 || s1 !== s2) {
+
+      if (typeof showToast === "function") showToast("As palavras-passe têm de coincidir (mín. 6 caracteres).");
+
+      return;
+
+    }
+
+    try {
+
+      const { error } = await supabase.auth.updateUser({ password: s1 });
+
+      if (error) throw error;
+
+      document.querySelector("#recoveryModal")?.classList.add("hidden");
+
+      history.replaceState(null, "", window.location.pathname);
+
+      if (typeof showToast === "function") showToast("Palavra-passe atualizada com sucesso.");
+
+    } catch (err) {
+
+      if (typeof showToast === "function") showToast("Erro ao atualizar senha: " + err.message);
+
+    }
+
+  });
+
+}
+    function notifyViagens(msg, isErr = false) {
+      if (typeof showToast === "function") return showToast(msg, isErr);
+      if (window.toast && typeof window.toast === "function") return window.toast(msg, isErr);
+      if (isErr) console.error(msg); else console.log(msg);
+    }
+
+    async function syncViagensPercurso() {
+      const veiculos = state?.veiculos || [];
+      const viagens = state?.viagens || [];
+      const perfis = state?.perfis || state?.motoristas || state?.condutores || [];
+
+      const mapVeic = Object.fromEntries(veiculos.map(v => [v.id, v]));
+      const mapMot  = Object.fromEntries(perfis.map(m => [m.id, m.nome_completo || m.nome || m.email || m.id]));
+
+      const selV = document.querySelector("#vgVeiculoSaida");
+      if (selV) {
+        selV.innerHTML = '<option value="">Selecione o veículo</option>' +
+          veiculos.filter(v => v.status !== "baixado")
+            .map(v => `<option value="${v.id}">${v.codigo || v.placa || ""} — ${v.modelo || ""}</option>`).join("");
+      }
+
+      const selM = document.querySelector("#vgMotoristaSaida");
+      if (selM) {
+        selM.innerHTML = '<option value="">Selecione o motorista</option>' +
+          perfis.map(m => `<option value="${m.id}">${m.nome_completo || m.nome || m.email || m.id}</option>`).join("");
+      }
+
+      const abertas = viagens.filter(t => t.status === "em_andamento" || !t.retorno_em);
+      const selA = document.querySelector("#vgViagemAberta");
+      if (selA) {
+        selA.innerHTML = '<option value="">Selecione a viagem em andamento</option>' +
+          abertas.map(t => {
+            const v = mapVeic[t.veiculo_id];
+            const mot = mapMot[t.condutor_id] || "Motorista";
+            return `<option value="${t.id}">${(v?.placa || v?.codigo || "")} · ${mot} · ${t.destino}</option>`;
+          }).join("");
+      }
+
+      const box = document.querySelector("#tabelaViagensPercurso");
+      if (box) {
+        if (!viagens.length) {
+          box.innerHTML = '<div style="color:#94a3b8;">Nenhuma viagem registrada.</div>';
+        } else {
+          box.innerHTML = `
+            <table style="width:100%;border-collapse:collapse;">
+              <thead>
+                <tr style="text-align:left;border-bottom:1px solid #334155;color:#94a3b8;">
+                  <th style="padding:8px;">Veículo</th>
+                  <th style="padding:8px;">Motorista</th>
+                  <th style="padding:8px;">Percurso</th>
+                  <th style="padding:8px;">Saída</th>
+                  <th style="padding:8px;">Chegada</th>
+                  <th style="padding:8px;">KM</th>
+                  <th style="padding:8px;">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${viagens.slice(0, 50).map(t => {
+                  const v = mapVeic[t.veiculo_id];
+                  const mot = mapMot[t.condutor_id] || t.condutor_id || "—";
+                  const saidaFmt = t.saida_em ? new Date(t.saida_em).toLocaleString("pt-BR") : "—";
+                  const chegFmt  = t.retorno_em ? new Date(t.retorno_em).toLocaleString("pt-BR") : "Em aberto";
+                  const kmTxt = (t.km_retorno != null && t.km_saida != null)
+                    ? `${t.km_saida} → ${t.km_retorno} (${(Number(t.km_retorno) - Number(t.km_saida)).toFixed(1)} km)`
+                    : `Saída: ${t.km_saida ?? "—"}`;
+                  return `
+                    <tr style="border-bottom:1px solid #1e293b;">
+                      <td style="padding:8px;">${v?.placa || v?.codigo || "—"}</td>
+                      <td style="padding:8px;">${mot}</td>
+                      <td style="padding:8px;">${t.observacoes ? t.observacoes + " · " : ""}${t.destino || "—"}</td>
+                      <td style="padding:8px;">${saidaFmt}</td>
+                      <td style="padding:8px;">${chegFmt}</td>
+                      <td style="padding:8px;">${kmTxt}</td>
+                      <td style="padding:8px;">${t.status || "—"}</td>
+                    </tr>
+                  `;
+                }).join("")}
+              </tbody>
+            </table>
+          `;
+        }
+      }
+    }
+
+    const fSaida = document.querySelector("#formViagemSaida");
+    if (fSaida && !fSaida.dataset.bound) {
+      fSaida.dataset.bound = "1";
+      fSaida.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const origem = document.querySelector("#vgOrigem").value.trim();
+          const destino = document.querySelector("#vgDestino").value.trim();
+          const obsExtra = document.querySelector("#vgObsSaida").value.trim();
+          const payload = {
+            veiculo_id: document.querySelector("#vgVeiculoSaida").value,
+            condutor_id: document.querySelector("#vgMotoristaSaida").value,
+            destino,
+            finalidade: obsExtra || "Percurso operacional",
+            saida_em: new Date(document.querySelector("#vgHorarioSaida").value).toISOString(),
+            km_saida: Number(document.querySelector("#vgKmSaida").value),
+            status: "em_andamento",
+            observacoes: origem ? `Origem: ${origem}${obsExtra ? " | " + obsExtra : ""}` : (obsExtra || null)
+          };
+          const { error } = await supabase.from("viagens").insert([payload]);
+          if (error) throw error;
+          fSaida.reset();
+          if (typeof loadAll === "function") await loadAll();
+          await syncViagensPercurso();
+          notifyViagens("Saída registrada.");
+        } catch (err) {
+          notifyViagens(err.message || "Erro ao registrar saída.", true);
+        }
+      });
+    }
+
+    const fCheg = document.querySelector("#formViagemChegada");
+    if (fCheg && !fCheg.dataset.bound) {
+      fCheg.dataset.bound = "1";
+      fCheg.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        try {
+          const id = document.querySelector("#vgViagemAberta").value;
+          const obsRet = document.querySelector("#vgObsChegada").value.trim();
+          const patch = {
+            retorno_em: new Date(document.querySelector("#vgHorarioChegada").value).toISOString(),
+            km_retorno: Number(document.querySelector("#vgKmChegada").value),
+            status: "concluida"
+          };
+          if (obsRet) patch.observacoes = obsRet;
+          const { error } = await supabase.from("viagens").update(patch).eq("id", id);
+          if (error) throw error;
+          fCheg.reset();
+          if (typeof loadAll === "function") await loadAll();
+          await syncViagensPercurso();
+          notifyViagens("Chegada registrada.");
+        } catch (err) {
+          notifyViagens(err.message || "Erro ao concluir chegada.", true);
+        }
+      });
+    }
+</script>
+
+<div id="fecharViagemModal" class="modal-backdrop hidden">
+
+  <div class="modal">
+
+    <h3>Fechar Viagem</h3>
+
+    <p id="fecharViagemResumo">Confirme a chegada e o KM final.</p>
+
+    <form id="formFecharViagem" class="stack">
+
+      <input id="viagemIdFechar" type="hidden" />
+
+      <input id="viagemKmIni" type="hidden" />
+
+      <label>
+
+        Data e hora de chegada
+
+        <input id="viagemChegadaEm" type="datetime-local" required />
+
+      </label>
+
+      <label>
+
+        KM final
+
+        <input id="viagemKmFinal" type="number" min="0" step="1" required />
+
+      </label>
+
+      <label>
+
+        Observações de retorno
+
+        <textarea id="viagemObsChegada" rows="2" placeholder="Ex.: retorno sem intercorrências"></textarea>
+
+      </label>
+
+      <div class="footer">
+
+        <button id="btnCancelarFecharViagem" type="button">Cancelar</button>
+
+        <button class="primary" type="submit">Confirmar Fechamento</button>
+
+      </div>
+
+    </form>
+
+  </div>
+
+</div>
+
+
+
+
+
+<div id="recoveryModal" class="modal-backdrop hidden">
+
+  <div class="modal">
+
+    <h3>Definir nova palavra-passe</h3>
+
+    <p>Conta: fazendafiladelfiamarquinhos@gmail.com</p>
+
+    <form id="formNovaSenha" class="stack">
+
+      <input id="novaSenhaInput" type="password" minlength="6" placeholder="Nova palavra-passe" required />
+
+      <input id="confirmaSenhaInput" type="password" minlength="6" placeholder="Confirmar palavra-passe" required />
+
+      <div class="row">
+
+        <button type="button" id="btnCancelarRecovery">Cancelar</button>
+
+        <button type="submit" id="btnSalvarRecovery">Guardar senha</button>
+
+      </div>
+
+    </form>
+
+  </div>
+
 </div><div id="loginModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:9999;">
   <div style="background:#0f172a;color:#e2e8f0;padding:24px;border-radius:12px;width:100%;max-width:380px;border:1px solid #334155;">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
@@ -1077,15 +2279,24 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     </form>
   </div>
 </div>
-</body>
-</html>
-
-
-
-
-
-
-
+</body>
+
+</html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 
