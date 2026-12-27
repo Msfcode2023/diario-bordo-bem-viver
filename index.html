@@ -561,7 +561,7 @@
       const { data: abast, error: aErr } = await supabase
         .from("abastecimentos")
         .select("*")
-        .order("data_hora", { ascending: false })
+        .order("data_abastecimento", { ascending: false })
         .limit(100);
 
       if (!aErr && abast) {
@@ -833,7 +833,7 @@
 
     // CSV simples
     $("#btnExportCsv").addEventListener("click", () => {
-      const headers = ["data_hora", "veiculo_id", "posto", "combustivel", "litros", "valor_litro", "total", "km"];
+      const headers = ["data_abastecimento", "veiculo_id", "posto", "combustivel", "litros", "valor_litro", "total", "km"];
       const lines = [
         headers.join(";"),
         ...state.abastecimentos.map((r) => headers.map((h) => JSON.stringify(r[h] ?? "")).join(";"))
@@ -1048,4 +1048,5 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 
 
+
 
