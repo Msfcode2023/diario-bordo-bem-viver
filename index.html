@@ -886,20 +886,6 @@
 
       </div>
 
-    
-  <div class="card" style="margin-top:16px;" data-admin-only>
-    <h3>Motoristas Internos (Sem Login)</h3>
-    <form id="formMotoristaInterno" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">
-      <input id="motId" type="hidden" />
-      <input id="motNome" type="text" placeholder="Nome completo" required />
-      <input id="motCnh" type="text" placeholder="CNH (mascarada/opcional)" />
-      <input id="motValidadeCnh" type="date" />
-      <input id="motObs" type="text" placeholder="Observações" />
-      <button type="submit" class="accent">Salvar Motorista</button>
-    </form>
-    <div id="listaMotoristasInternos" style="font-size:13px;"></div>
-  </div>
-
   <div class="card" style="margin-top:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;" data-admin-only>
     <form id="formSaidaRota" style="display:flex;flex-direction:column;gap:10px;">
       <h3>Registrar Saída de Rota</h3>
@@ -2065,12 +2051,12 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       );
       FleetSuite.aplicarTravaAdminUI(isAdmin);
 
-      let motoristas = [];
-      try {
-        motoristas = await FleetSuite.listarMotoristasInternos(supabase);
-      } catch (_) {
-        motoristas = [];
-      }
+      const motoristas = (
+        state?.motoristas ||
+        state?.condutores ||
+        (state?.perfis || []).filter(p => !p.role || String(p.role).toLowerCase() !== "admin") ||
+        []
+      );
 
       const listaMot = document.querySelector("#listaMotoristasInternos");
       if (listaMot) {
@@ -2130,28 +2116,6 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       });
       FleetSuite.aplicarTravaAdminUI(isAdmin);
     }
-
-    const formMot = document.querySelector("#formMotoristaInterno");
-    if (formMot && !formMot.dataset.bound) {
-      formMot.dataset.bound = "1";
-      formMot.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        try {
-          await FleetSuite.salvarMotoristaInterno(supabase, {
-            id: document.querySelector("#motId").value || null,
-            nome_completo: document.querySelector("#motNome").value,
-            cnh_mascarada: document.querySelector("#motCnh").value,
-            validade_cnh: document.querySelector("#motValidadeCnh").value,
-            observacoes: document.querySelector("#motObs").value,
-            ativo: true
-          });
-          formMot.reset();
-          document.querySelector("#motId").value = "";
-          await syncFleetAdminSuite();
-          notifySuite("Motorista interno salvo.");
-        } catch (err) {
-          notifySuite(err.message || "Erro ao salvar motorista.", true);
-        }
       });
     }
 
