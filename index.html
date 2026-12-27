@@ -614,6 +614,12 @@
   }
 </style>
 
+
+<style id="hide-qr-viagens">
+  #tab-viagens [id*="qr" i],
+  #tab-viagens [class*="qr" i],
+  #qrCodesGrid, #qrGrid, #listaQr, #qrCards { display: none !important; }
+</style>
 </head>
 
 <body>
@@ -640,7 +646,7 @@
 
           <a href="./print-qr.html" target="_blank" style="text-decoration:none;">
 
-            <button type="button">Imprimir QR (A4)</button>
+            <span style="display:none"><button type="button">Imprimir QR (A4)</button></span>
 
           </a>
 
@@ -2049,6 +2055,14 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     }
 
     async function syncViagensPercurso() {
+
+    document.querySelectorAll("#tab-viagens h3, #tab-viagens h2").forEach((el) => {
+      if (/qr\s*codes/i.test(el.textContent || "")) {
+        el.style.display = "none";
+        if (el.nextElementSibling) el.nextElementSibling.style.display = "none";
+      }
+    });
+
       const veiculos = state?.veiculos || [];
       const viagens = state?.viagens || [];
       const perfis = state?.perfis || state?.motoristas || state?.condutores || [];
