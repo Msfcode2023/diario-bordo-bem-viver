@@ -16,6 +16,7 @@ function readList(key) {
 }
 
 function hydratePulseCard() {
+  queueMicrotask(() => renderTripEntryForms(document.getElementById('fleetPulseSuiteCard') || document.body));
   queueMicrotask(() => syncPulseBadgeWithSupabase(document.getElementById('fleetPulseSuiteCard') || document.body, typeof trips !== 'undefined' ? trips : []));
   const pulseSection = document.querySelector("#tab-pulse, [data-tab='pulse']") || document.body;
   const text = pulseSection.textContent || "";
@@ -96,4 +97,141 @@ async function syncPulseBadgeWithSupabase(cardEl, localRows) {
   } catch (_) {
     // Mantém o estado local silenciosamente em modo offline
   }
+}
+
+function renderTripEntryForms(container) {
+  if (!container || container.querySelector('#fleetPulseTripForms')) return;
+  const wrap = document.createElement('section');
+  wrap.id = 'fleetPulseTripForms';
+  wrap.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-top:16px;';
+  wrap.innerHTML = `
+    <form id="formTripDeparture" style="border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:16px;display:grid;gap:10px;">
+      <strong>Registrar Saída de Viagem</strong>
+      <label>Veículo <select name="veiculo_codigo" required></select></label>
+      <label>Condutor <input type="text" name="condutor_nome" placeholder="Nome do condutor" required /></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label>Saída (data/hora) <input type="datetime-local" name="saida_em" required /></label>
+        <label>KM saída <input type="number" step="0.1" min="0" name="km_saida" required /></label>
+      </div>
+      <label>Destino <input type="text" name="destino" placeholder="Origem -> Destino" required /></label>
+      <label>Finalidade <input type="text" name="finalidade" placeholder="Ex.: Entrega, plantão, vistoria" required /></label>
+      <fieldset style="border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:10px;font-size:13px;">
+        <legend>Checklist saída</legend>
+        <label><input type="checkbox" name="chk_pneus" /> Pneus</label>
+        <label><input type="checkbox" name="chk_oleo" /> Óleo/fluidos</label>
+        <label><input type="checkbox" name="chk_luzes" /> Luzes/freios</label>
+        <label><input type="checkbox" name="chk_docs" /> Documentos</label>
+      </fieldset>
+      <label>Observações <textarea name="observacoes" rows="2" placeholder="Opcional"></textarea></label>
+      <button type="submit">Salvar saída</button>
+    </form>
+    <form id="formTripReturn" style="border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:16px;display:grid;gap:10px;">
+      <strong>Registrar Retorno de Viagem</strong>
+      <label>Viagem em andamento <select name="viagem_id" required></select></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <label>Retorno (data/hora) <input type="datetime-local" name="retorno_em" required /></label>
+        <label>KM retorno <input type="number" step="0.1" min="0" name="km_retorno" required /></label>
+      </div>
+      <fieldset style="border:1px solid rgba(255,255,255,.1);border-radius:8px;padding:8px 10px;display:flex;flex-wrap:wrap;gap:10px;font-size:13px;">
+        <legend>Checklist retorno</legend>
+        <label><input type="checkbox" name="chk_ret_pneus" /> Pneus ok</label>
+        <label><input type="checkbox" name="chk_avarias" /> Avarias</label>
+        <label><input type="checkbox" name="chk_limpeza" /> Limpeza ok</label>
+      </fieldset>
+      <label>Observações do retorno <textarea name="observacoes_retorno" rows="2" placeholder="Opcional"></textarea></label>
+      <button type="submit">Confirmar retorno</button>
+    </form>
+  `;
+  container.appendChild(wrap);
+  populateTripFormSelects(wrap);
+  bindTripFormEvents(wrap);
+}
+
+function populateTripFormSelects(wrap) {
+  const vehSelect = wrap.querySelector('#formTripDeparture select[name="veiculo_codigo"]');
+  const tripSelect = wrap.querySelector('#formTripReturn select[name="viagem_id"]');
+  const vehicles = typeof readList === 'function' ? readList('fleetpulse_vehicles_v1') : [];
+  const trips = typeof readList === 'function' ? readList('fleetpulse_trips_v1') : [];
+  if (vehSelect) {
+    vehSelect.innerHTML = '<option value="">Selecione...</option>' + vehicles.map(v => {
+      const code = v.codigo || v.code || v.id || '';
+      const label = [code, v.placa || v.plate, v.modelo || v.model].filter(Boolean).join(' — ');
+      return `<option value="${code}">${label}</option>`;
+    }).join('');
+  }
+  if (tripSelect) {
+    const openTrips = trips.filter(t => t && (t.status === 'em_andamento' || t.status === 'aberta' || !t.retorno_em));
+    tripSelect.innerHTML = '<option value="">Selecione viagem aberta...</option>' + openTrips.map(t => {
+      const code = t.veiculo_codigo || t.vehicleCode || '';
+      const dest = t.destino || t.destination || '';
+      return `<option value="${t.id || ''}">${code} — ${dest}</option>`;
+    }).join('');
+  }
+}
+
+function bindTripFormEvents(wrap) {
+  const depForm = wrap.querySelector('#formTripDeparture');
+  const retForm = wrap.querySelector('#formTripReturn');
+  depForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(depForm);
+    const kmSaida = Number(fd.get('km_saida'));
+    const payload = {
+      id: 'VG-' + Date.now(),
+      veiculo_codigo: String(fd.get('veiculo_codigo') || ''),
+      condutor_nome: String(fd.get('condutor_nome') || '').trim(),
+      status: 'em_andamento',
+      saida_em: String(fd.get('saida_em') || ''),
+      retorno_em: null,
+      km_saida: kmSaida,
+      km_retorno: null,
+      destino: String(fd.get('destino') || '').trim(),
+      finalidade: String(fd.get('finalidade') || '').trim(),
+      checklist_saida: {
+        pneus: fd.has('chk_pneus'),
+        oleo: fd.has('chk_oleo'),
+        luzes: fd.has('chk_luzes'),
+        documentos: fd.has('chk_docs')
+      },
+      observacoes: String(fd.get('observacoes') || '').trim()
+    };
+    if (!payload.veiculo_codigo || Number.isNaN(kmSaida)) return;
+    const trips = typeof readList === 'function' ? readList('fleetpulse_trips_v1') : [];
+    trips.unshift(payload);
+    localStorage.setItem('fleetpulse_trips_v1', JSON.stringify(trips));
+    window.dispatchEvent(new CustomEvent('fleetpulse:trip-submit', { detail: { type: 'departure', record: payload } }));
+    depForm.reset();
+    populateTripFormSelects(wrap);
+  });
+  retForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const fd = new FormData(retForm);
+    const tripId = String(fd.get('viagem_id') || '');
+    const kmRetorno = Number(fd.get('km_retorno'));
+    const retornoEm = String(fd.get('retorno_em') || '');
+    const trips = typeof readList === 'function' ? readList('fleetpulse_trips_v1') : [];
+    const idx = trips.findIndex(t => String(t.id) === tripId);
+    if (idx === -1) return;
+    const kmSaida = Number(trips[idx].km_saida ?? trips[idx].kmStart ?? 0);
+    if (Number.isNaN(kmRetorno) || kmRetorno < kmSaida) return;
+    const saidaRef = trips[idx].saida_em || trips[idx].departureAt;
+    if (saidaRef && retornoEm && new Date(retornoEm) < new Date(saidaRef)) return;
+    trips[idx] = {
+      ...trips[idx],
+      status: 'concluida',
+      retorno_em: retornoEm,
+      km_retorno: kmRetorno,
+      km: Math.max(0, kmRetorno - kmSaida),
+      checklist_retorno: {
+        pneus: fd.has('chk_ret_pneus'),
+        avarias: fd.has('chk_avarias'),
+        limpeza: fd.has('chk_limpeza')
+      },
+      observacoes_retorno: String(fd.get('observacoes_retorno') || '').trim()
+    };
+    localStorage.setItem('fleetpulse_trips_v1', JSON.stringify(trips));
+    window.dispatchEvent(new CustomEvent('fleetpulse:trip-submit', { detail: { type: 'return', record: trips[idx] } }));
+    retForm.reset();
+    populateTripFormSelects(wrap);
+  });
 }
