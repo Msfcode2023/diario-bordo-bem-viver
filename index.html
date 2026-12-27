@@ -660,6 +660,7 @@
         showToast(`Falha no login: ${err.message}`);
       }
     });
+    }
 
     $("#btnLogout").addEventListener("click", async () => {
       await supabase.auth.signOut();
