@@ -842,53 +842,7 @@
 
     <section id="tab-viagens" class="tab-panel hidden">
 
-      <div class="card">
-
-        <h2>QR Codes da Frota</h2>
-
-        <div class="qr-grid">
-
-          <div class="qr-item">
-
-            <img src="./qr-codes/SQB2D99.png" alt="SQB2D99" />
-
-            <div><strong>SQB2D99</strong></div>
-
-            <small>BEMVIVER|SQB2D99|VEICULO_01</small>
-
-          </div>
-
-          <div class="qr-item">
-
-            <img src="./qr-codes/SPW0J16.png" alt="SPW0J16" />
-
-            <div><strong>SPW0J16</strong></div>
-
-            <small>BEMVIVER|SPW0J16|VEICULO_02</small>
-
-          </div>
-
-          <div class="qr-item">
-
-            <img src="./qr-codes/SPV5D33.png" alt="SPV5D33" />
-
-            <div><strong>SPV5D33</strong></div>
-
-            <small>BEMVIVER|SPV5D33|VEICULO_03</small>
-
-          </div>
-
-          <div class="qr-item">
-
-            <img src="./qr-codes/SPV5D04.png" alt="SPV5D04" />
-
-            <div><strong>SPV5D04</strong></div>
-
-            <small>BEMVIVER|SPV5D04|VEICULO_04</small>
-
-          </div>
-
-        </div>
+      
 
       </div>
 
@@ -2307,6 +2261,23 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     </form>
   </div>
 </div>
+
+<script id="remove-qr-observer">
+  (() => {
+    const cleanQr = () => {
+      document.querySelectorAll(".card, section, div").forEach((el) => {
+        if (el.closest("#formViagemSaida, #formViagemChegada, #tabelaViagensPercurso")) return;
+        const heading = el.querySelector(":scope > h1, :scope > h2, :scope > h3, :scope > h4");
+        if (heading && /qr\s*codes\s*da\s*frota/i.test(heading.textContent || "")) {
+          const card = el.closest(".card") || el;
+          card.remove();
+        }
+      });
+    };
+    cleanQr();
+    new MutationObserver(cleanQr).observe(document.documentElement, { childList: true, subtree: true });
+  })();
+</script>
 </body>
 
 </html>
