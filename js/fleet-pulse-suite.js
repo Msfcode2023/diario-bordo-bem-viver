@@ -145,6 +145,7 @@ function renderTripEntryForms(container) {
   container.appendChild(wrap);
   populateTripFormSelects(wrap);
   bindTripFormEvents(wrap);
+  attachQrScannerControls(wrap);
 }
 
 function populateTripFormSelects(wrap) {
@@ -233,5 +234,130 @@ function bindTripFormEvents(wrap) {
     window.dispatchEvent(new CustomEvent('fleetpulse:trip-submit', { detail: { type: 'return', record: trips[idx] } }));
     retForm.reset();
     populateTripFormSelects(wrap);
+  });
+}
+
+function parseBemViverQr(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return null;
+  const parts = text.split('|').map(s => s.trim());
+  if (parts.length >= 3 && parts[0].toUpperCase() === 'BEMVIVER') {
+    return { prefix: parts[0].toUpperCase(), placa: parts[1].toUpperCase(), codigo: parts[2].toUpperCase() };
+  }
+  const codeMatch = text.match(/VEICULO_\d+/i);
+  return { prefix: 'BEMVIVER', placa: '', codigo: codeMatch ? codeMatch[0].toUpperCase() : text.toUpperCase() };
+}
+
+function applyQrToTripForms(wrap, parsed) {
+  if (!wrap || !parsed) return;
+  const depForm = wrap.querySelector('#formTripDeparture');
+  const retForm = wrap.querySelector('#formTripReturn');
+  const vehSelect = depForm?.querySelector('select[name="veiculo_codigo"]');
+  if (vehSelect) {
+    const opts = Array.from(vehSelect.options);
+    const match = opts.find(o => o.value.toUpperCase() === parsed.codigo || o.textContent.toUpperCase().includes(parsed.placa));
+    if (match) {
+      vehSelect.value = match.value;
+      vehSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  const tripSelect = retForm?.querySelector('select[name="viagem_id"]');
+  if (tripSelect) {
+    const openOpt = Array.from(tripSelect.options).find(o => o.value && o.textContent.toUpperCase().includes(parsed.codigo));
+    if (openOpt) {
+      tripSelect.value = openOpt.value;
+      tripSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+}
+
+function attachQrScannerControls(wrap) {
+  if (!wrap || wrap.querySelector('#fleetPulseQrScanner')) return;
+  const bar = document.createElement('div');
+  bar.id = 'fleetPulseQrScanner';
+  bar.style.cssText = 'grid-column:1/-1;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;';
+  bar.innerHTML = `
+    <strong>QR da Frota:</strong>
+    <button type="button" id="btnQrCameraStart">Ler QR pela câmera</button>
+    <button type="button" id="btnQrCameraStop" disabled>Parar câmera</button>
+    <label style="cursor:pointer;">Foto do QR <input type="file" id="inputQrImage" accept="image/*" capture="environment" /></label>
+    <span id="qrScanStatus" style="font-size:13px;opacity:.85;">Aguardando leitura (BEMVIVER|PLACA|CODIGO)</span>
+    <video id="qrScanVideo" playsinline muted style="display:none;width:100%;max-width:360px;border-radius:8px;border:1px solid rgba(255,255,255,.2);"></video>
+  `;
+  wrap.prepend(bar);
+
+  const statusEl = bar.querySelector('#qrScanStatus');
+  const videoEl = bar.querySelector('#qrScanVideo');
+  const btnStart = bar.querySelector('#btnQrCameraStart');
+  const btnStop = bar.querySelector('#btnQrCameraStop');
+  const fileInput = bar.querySelector('#inputQrImage');
+  let stream = null;
+  let rafId = null;
+
+  const stopCamera = () => {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = null;
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    stream = null;
+    videoEl.style.display = 'none';
+    btnStart.disabled = false;
+    btnStop.disabled = true;
+  };
+
+  const handleDecoded = (raw) => {
+    const parsed = parseBemViverQr(raw);
+    if (!parsed) return;
+    applyQrToTripForms(wrap, parsed);
+    statusEl.textContent = `Lido: ${parsed.codigo}${parsed.placa ? ' (' + parsed.placa + ')' : ''}`;
+    stopCamera();
+  };
+
+  btnStart?.addEventListener('click', async () => {
+    try {
+      if (!('BarcodeDetector' in window)) {
+        statusEl.textContent = 'BarcodeDetector indisponível neste navegador; use Foto do QR.';
+        return;
+      }
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      videoEl.srcObject = stream;
+      videoEl.style.display = 'block';
+      await videoEl.play();
+      btnStart.disabled = true;
+      btnStop.disabled = false;
+      statusEl.textContent = 'Aponte a câmera para o QR Code...';
+      const tick = async () => {
+        if (!stream) return;
+        try {
+          const codes = await detector.detect(videoEl);
+          if (codes && codes.length) { handleDecoded(codes[0].rawValue); return; }
+        } catch (_) {}
+        rafId = requestAnimationFrame(tick);
+      };
+      rafId = requestAnimationFrame(tick);
+    } catch (err) {
+      statusEl.textContent = `Falha na câmera: ${err?.message || err}`;
+      stopCamera();
+    }
+  });
+
+  btnStop?.addEventListener('click', stopCamera);
+
+  fileInput?.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    try {
+      if (!('BarcodeDetector' in window)) {
+        statusEl.textContent = 'Leitura de imagem indisponível neste navegador.';
+        return;
+      }
+      const bitmap = await createImageBitmap(file);
+      const detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+      const codes = await detector.detect(bitmap);
+      if (codes && codes.length) handleDecoded(codes[0].rawValue);
+      else statusEl.textContent = 'Nenhum QR Code encontrado na foto.';
+    } catch (err) {
+      statusEl.textContent = `Falha ao ler foto: ${err?.message || err}`;
+    }
   });
 }
