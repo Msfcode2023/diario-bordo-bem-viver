@@ -178,7 +178,7 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
     const { url, key } = getSupabaseConfig();
     if (!key) return null;
     const bearer = getAuthToken(key);
-    const endpoint = `${url}/rest/v1/veiculos?select=id,codigo&codigo=eq.${encodeURIComponent(code)}&limit=1`;
+    const endpoint = `${url}/rest/v1/veiculos?select=id,codigo_qr&codigo_qr=eq.${encodeURIComponent(code)}&limit=1`;
     const res = await fetch(endpoint, {
       headers: { apikey: key, Authorization: `Bearer ${bearer}` }
     });
@@ -265,3 +265,4 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
     });
   });
 })();
+

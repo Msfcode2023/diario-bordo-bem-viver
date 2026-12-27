@@ -545,7 +545,7 @@
       const { data: veics, error: vErr } = await supabase
         .from("veiculos")
         .select("*")
-        .order("codigo", { ascending: true });
+        .order("nome", { ascending: true });
 
       if (!vErr && veics) {
         state.veiculos = veics;
@@ -1048,5 +1048,6 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 
 
+
 
 
