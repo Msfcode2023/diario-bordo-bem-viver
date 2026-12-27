@@ -888,7 +888,7 @@ function preencherSelectViagens() {
   const select = document.querySelector("#viagemVeiculo");
   if (!select) return;
   select.innerHTML = ativos
-    .map((v) => `<option value=""> — </option>`)
+    .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
     .join("");
   const saidaInput = document.querySelector("#viagemSaidaEm");
   if (saidaInput && !saidaInput.value) {
@@ -913,7 +913,7 @@ function abrirModalFecharViagem(viagem) {
   document.querySelector("#viagemObsChegada").value = viagem.observacao_chegada || "";
   document.querySelector("#viagemChegadaEm").value = agoraParaDatetimeLocal();
   document.querySelector("#fecharViagemResumo").textContent =
-    ${viagem.veiculo_label} • Motorista:  • KM inicial: ;
+    `${viagem.veiculo_label} • Motorista: ${viagem.motorista || "—"} • KM inicial: ${viagem.km_inicial ?? 0}`;
   document.querySelector("#fecharViagemModal").classList.remove("hidden");
 }
 
@@ -932,7 +932,7 @@ document.querySelector("#formSaidaViagem")?.addEventListener("submit", async (e)
     if (typeof showToast === "function") showToast("Saída de viagem registrada.");
     await carregarViagens();
   } catch (err) {
-    if (typeof showToast === "function") showToast(Erro ao registrar saída: );
+    if (typeof showToast === "function") showToast(`Erro ao registrar saída: ${err.message}`);
   }
 });
 
@@ -956,7 +956,7 @@ document.querySelector("#tbodyViagens")?.addEventListener("click", async (e) => 
       if (typeof showToast === "function") showToast("Viagem excluída.");
       await carregarViagens();
     } catch (err) {
-      if (typeof showToast === "function") showToast(Erro ao excluir viagem: );
+      if (typeof showToast === "function") showToast(`Erro ao excluir viagem: ${err.message}`);
     }
   }
 });
@@ -980,7 +980,7 @@ document.querySelector("#formFecharViagem")?.addEventListener("submit", async (e
     if (typeof loadData === "function") await loadData();
     await carregarViagens();
   } catch (err) {
-    if (typeof showToast === "function") showToast(Erro ao fechar viagem: );
+    if (typeof showToast === "function") showToast(`Erro ao fechar viagem: ${err.message}`);
   }
 });
 
@@ -1016,4 +1016,5 @@ await carregarViagens();
 
 </body>
 </html>
+
 
