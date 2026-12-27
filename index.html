@@ -615,10 +615,11 @@
 </style>
 
 
-<style id="hide-qr-viagens">
-  #tab-viagens [id*="qr" i],
-  #tab-viagens [class*="qr" i],
-  #qrCodesGrid, #qrGrid, #listaQr, #qrCards { display: none !important; }
+
+
+<style id="fleet-tabs-strict">
+  .tab-panel.hidden, [data-tab-panel].hidden { display: none !important; }
+  #tab-viagens [id*="qr" i], #tab-viagens [class*="qr" i], #qrCodesGrid, #qrGrid { display: none !important; }
 </style>
 </head>
 
@@ -2262,20 +2263,78 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   </div>
 </div>
 
-<script id="remove-qr-observer">
+
+
+<script id="fleet-tabs-router">
   (() => {
-    const cleanQr = () => {
-      document.querySelectorAll(".card, section, div").forEach((el) => {
-        if (el.closest("#formViagemSaida, #formViagemChegada, #tabelaViagensPercurso")) return;
-        const heading = el.querySelector(":scope > h1, :scope > h2, :scope > h3, :scope > h4");
-        if (heading && /qr\s*codes\s*da\s*frota/i.test(heading.textContent || "")) {
-          const card = el.closest(".card") || el;
+    const moveViagensIntoTab = () => {
+      const tabViagens = document.querySelector("#tab-viagens");
+      if (!tabViagens) return;
+
+      const cards = [...document.querySelectorAll(".card")];
+      cards.forEach((card) => {
+        const txt = (card.textContent || "");
+        if (/QR Codes da Frota/i.test(txt) && !card.querySelector("#formViagemSaida")) {
           card.remove();
         }
+        if (/Controle de Viagens \(Saída, Chegada/i.test(txt) || /Histórico de Percursos \(Horário/i.test(txt)) {
+          if (!tabViagens.contains(card)) {
+            tabViagens.appendChild(card);
+          }
+        }
+      });
+
+      // Garante que apenas a aba ativa mostre seus cards extras
+      const panels = [...document.querySelectorAll("section[id^='tab-']")];
+      const activePanel = panels.find((sec) => !sec.classList.contains("hidden")) || tabViagens;
+      panels.forEach((sec) => {
+        const isActive = sec === activePanel;
+        sec.classList.toggle("hidden", !isActive);
+        sec.style.display = isActive ? "" : "none";
       });
     };
-    cleanQr();
-    new MutationObserver(cleanQr).observe(document.documentElement, { childList: true, subtree: true });
+
+    const formatVeicLabel = (v) =>
+      [v.codigo, v.placa, v.modelo].filter(Boolean).join(" · ") || v.id;
+
+    const fixVehicleSelects = () => {
+      document.querySelectorAll("select option").forEach((opt) => {
+        if (/undefined/i.test(opt.textContent || "")) {
+          opt.textContent = opt.textContent.replace(/undefined\s*[—·-]*\s*/gi, "").trim() || "Veículo";
+        }
+      });
+      const selV = document.querySelector("#vgVeiculoSaida");
+      if (selV && window.__FLEET_VEICULOS__?.length) {
+        const cur = selV.value;
+        selV.innerHTML = '<option value="">Selecione o veículo</option>' +
+          window.__FLEET_VEICULOS__
+            .filter((v) => v.status !== "baixado")
+            .map((v) => `<option value="${v.id}">${formatVeicLabel(v)}</option>`)
+            .join("");
+        if (cur) selV.value = cur;
+      }
+    };
+
+    const run = () => {
+      moveViagensIntoTab();
+      fixVehicleSelects();
+    };
+
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("button, [role='tab'], [data-tab]")) {
+        setTimeout(run, 30);
+      }
+    });
+
+    new MutationObserver(() => {
+      moveViagensIntoTab();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", run);
+    } else {
+      run();
+    }
   })();
 </script>
 </body>
