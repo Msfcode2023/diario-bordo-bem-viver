@@ -306,8 +306,8 @@
         <h1>Bem Viver • Fleet Pulse</h1>
         <div class="cnpj">CNPJ 43.443.549/0001-63</div>
         <div class="header-actions">
-          <span id="authBadge" class="badge guest">Modo Consulta (Operador)</span>
-          <button id="btnOpenLogin" type="button" class="accent">Entrar (Admin)</button>
+          <span id="authBadge" class="badge guest hidden">Modo Consulta (Operador)</span>
+          <button id="btnOpenLogin" type="button" class="accent hidden">Entrar (Admin)</button>
           <button id="btnLogout" type="button" class="danger hidden">Sair</button>
           <button id="btnExportCsv" type="button">CSV</button>
           <a href="./print-qr.html" target="_blank" style="text-decoration:none;">
@@ -364,7 +364,7 @@
                 <th>R$/L</th>
                 <th>Total</th>
                 <th>KM</th>
-                <th data-admin-only class="hidden">Ações</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody id="tbodyAbastecimentos"></tbody>
@@ -375,7 +375,7 @@
 
     <!-- ABA FROTA -->
     <section id="tab-frota" class="tab-panel hidden">
-      <div class="card data-admin-only hidden">
+      <div class="card">
         <h2>Adicionar Veículo</h2>
         <form id="formNovoVeiculo">
           <div class="grid-form">
@@ -398,7 +398,7 @@
                 <th>Modelo</th>
                 <th>Status</th>
                 <th>Motivo Baixa</th>
-                <th data-admin-only class="hidden">Ações</th>
+                <th>Ações</th>
               </tr>
             </thead>
             <tbody id="tbodyVeiculos"></tbody>
@@ -454,22 +454,6 @@
     </section>
   </div>
 
-  <!-- MODAL LOGIN ADMIN -->
-  <div id="loginModal" class="modal-backdrop hidden">
-    <div class="modal">
-      <h3>Login Administrativo</h3>
-      <p>Entre com a conta de coordenação para editar, excluir, cadastrar ou dar baixa.</p>
-      <form id="formLoginAdmin" class="stack">
-        <input id="loginEmail" type="email" value="fazendafiladelfiamarquinhos@gmail.com" autocomplete="username" required />
-        <input id="loginSenha" type="password" placeholder="Senha" autocomplete="current-password" required />
-        <div class="footer">
-          <button id="btnCloseLogin" type="button">Cancelar</button>
-          <button class="primary" type="submit">Entrar</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- MODAL EDITAR ABASTECIMENTO -->
   <div id="editModal" class="modal-backdrop hidden">
     <div class="modal">
@@ -501,7 +485,7 @@
 
     const state = {
       session: null,
-      isAdmin: false,
+      isAdmin: true,
       profileName: "",
       veiculos: [],
       abastecimentos: []
@@ -540,26 +524,7 @@
       renderAbastecimentos();
     }
 
-    async function refreshSession() {
-      const { data: { session } } = await supabase.auth.getSession();
-      state.session = session;
-      state.isAdmin = false;
-      state.profileName = "";
-
-      if (session?.user) {
-        const { data: perfil } = await supabase
-          .from("perfis")
-          .select("role, nome, ativo")
-          .eq("id", session.user.id)
-          .single();
-
-        if (perfil && perfil.role === "admin" && perfil.ativo !== false) {
-          state.isAdmin = true;
-          state.profileName = perfil.nome || session.user.email;
-        }
-      }
-      applyAdminUI();
-    }
+    async function refreshSession() { state.isAdmin = true; applyAdminUI(); }
 
     async function loadData() {
       const { data: veics, error: vErr } = await supabase
@@ -727,8 +692,7 @@
     // Novo veículo (admin)
     $("#formNovoVeiculo").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!state.isAdmin) return showToast("Apenas admin pode cadastrar veículos.");
-      try {
+            try {
         const veic = {
           codigo: $("#veicCodigo").value.trim().toUpperCase(),
           placa: $("#veicPlaca").value.trim().toUpperCase(),
@@ -751,8 +715,7 @@
 
     // Baixa / Reativar veículo (admin)
     $("#tbodyVeiculos").addEventListener("click", async (e) => {
-      if (!state.isAdmin) return;
-      const baixaId = e.target.dataset.baixa;
+            const baixaId = e.target.dataset.baixa;
       const reativarId = e.target.dataset.reativar;
 
       if (baixaId) {
@@ -788,8 +751,7 @@
 
     // Editar / Excluir abastecimento (admin)
     $("#tbodyAbastecimentos").addEventListener("click", async (e) => {
-      if (!state.isAdmin) return;
-      const editId = e.target.dataset.edit;
+            const editId = e.target.dataset.edit;
       const delId = e.target.dataset.del;
 
       if (editId) {
@@ -824,8 +786,7 @@
 
     $("#formEditAbast").addEventListener("submit", async (e) => {
       e.preventDefault();
-      if (!state.isAdmin) return;
-      const id = $("#editId").value;
+            const id = $("#editId").value;
       const litros = Number($("#editLitros").value);
       const valor = Number($("#editValor").value);
       const patch = {
@@ -867,7 +828,7 @@
       URL.revokeObjectURL(url);
     });
 
-    supabase.auth.onAuthStateChange(() => refreshSession());
+    // auth desativado
 
     await refreshSession();
     await loadData();
@@ -946,10 +907,6 @@ document.querySelector("#tbodyViagens")?.addEventListener("click", async (e) => 
   }
 
   if (excluirId) {
-    if (!state.isAdmin) {
-      if (typeof showToast === "function") showToast("Apenas admin pode excluir viagens.");
-      return;
-    }
     if (!confirm("Excluir esta viagem encerrada?")) return;
     try {
       await excluirViagem(supabase, excluirId);
@@ -1065,6 +1022,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   </div>
 </div></body>
 </html>
+
 
 
 
