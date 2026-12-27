@@ -2050,7 +2050,12 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 }
     async function syncFleetAdminSuite() {
-      const isAdmin = Boolean(state?.isAdmin);
+      const badgeTxt = (document.body.innerText || "");
+      const isAdmin = Boolean(
+        state?.isAdmin ??
+        window.__FLEET_IS_ADMIN__ ??
+        /Admin:\s*\S+/i.test(badgeTxt)
+      );
       FleetSuite.aplicarTravaAdminUI(isAdmin);
 
       let motoristas = [];

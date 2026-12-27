@@ -2,7 +2,13 @@
   const locked = !Boolean(isAdmin);
   document.querySelectorAll("[data-admin-only]").forEach((el) => {
     el.classList.toggle("hidden", locked);
-    if ("disabled" in el) el.disabled = locked;
+    if (el.tagName === "BUTTON" || el.tagName === "INPUT" || el.tagName === "SELECT" || el.tagName === "TEXTAREA") {
+      el.disabled = locked;
+    } else {
+      el.querySelectorAll("button[type='submit'], [data-admin-action]").forEach((btn) => {
+        btn.disabled = locked;
+      });
+    }
   });
 }
 
