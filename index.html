@@ -2049,6 +2049,13 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   });
 
 }
+    
+    function notifySuite(msg, isErr = false) {
+      if (typeof showToast === "function") return showToast(msg, isErr);
+      if (window.toast && typeof window.toast === "function") return window.toast(msg, isErr);
+      if (isErr) console.error(msg); else console.log(msg);
+    }
+
     async function syncFleetAdminSuite() {
       const badgeTxt = (document.body.innerText || "");
       const isAdmin = Boolean(
@@ -2141,9 +2148,9 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
           formMot.reset();
           document.querySelector("#motId").value = "";
           await syncFleetAdminSuite();
-          toast("Motorista interno salvo.");
+          notifySuite("Motorista interno salvo.");
         } catch (err) {
-          toast(err.message || "Erro ao salvar motorista.", true);
+          notifySuite(err.message || "Erro ao salvar motorista.", true);
         }
       });
     }
@@ -2166,9 +2173,9 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
           formSaida.reset();
           if (typeof loadAll === "function") await loadAll();
           await syncFleetAdminSuite();
-          toast("Saída de rota registrada.");
+          notifySuite("Saída de rota registrada.");
         } catch (err) {
-          toast(err.message || "Erro ao registrar saída.", true);
+          notifySuite(err.message || "Erro ao registrar saída.", true);
         }
       });
     }
@@ -2187,9 +2194,9 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
           formChegada.reset();
           if (typeof loadAll === "function") await loadAll();
           await syncFleetAdminSuite();
-          toast("Chegada de rota concluída.");
+          notifySuite("Chegada de rota concluída.");
         } catch (err) {
-          toast(err.message || "Erro ao concluir rota.", true);
+          notifySuite(err.message || "Erro ao concluir rota.", true);
         }
       });
     }
