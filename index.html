@@ -460,8 +460,8 @@
       <h3>Login Administrativo</h3>
       <p>Entre com a conta de coordenação para editar, excluir, cadastrar ou dar baixa.</p>
       <form id="formLoginAdmin" class="stack">
-        <input id="loginEmail" type="email" value="coordenacao@lardosidososbg.com.br" required />
-        <input id="loginSenha" type="password" placeholder="Senha" required />
+        <input id="loginEmail" type="email" value="fazendafiladelfiamarquinhos@gmail.com" autocomplete="username" required />
+        <input id="loginSenha" type="password" placeholder="Senha" autocomplete="current-password" required />
         <div class="footer">
           <button id="btnCloseLogin" type="button">Cancelar</button>
           <button class="primary" type="submit">Entrar</button>
@@ -1065,6 +1065,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   </div>
 </div></body>
 </html>
+
 
 
 
