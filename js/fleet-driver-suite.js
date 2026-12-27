@@ -178,8 +178,13 @@ function mountHeaderAuth(drivers, session) {
 
   actionsHost.appendChild(box);
 
-  box.querySelector("#fpLogoutDriver")?.addEventListener("click", () => {
+  box.querySelector("#fpLogoutDriver")?.addEventListener("click", async () => {
     localStorage.removeItem(KEYS.session);
+    window.__FLEET_ACCESS_TOKEN__ = "";
+    try {
+      const sb = window.supabaseClient || window.sb || window.supabase;
+      if (sb?.auth?.signOut) await sb.auth.signOut();
+    } catch (_) {}
     location.reload();
   });
 
@@ -187,6 +192,33 @@ function mountHeaderAuth(drivers, session) {
     const user = box.querySelector("#fpDriverUser").value.trim().toLowerCase();
     const pass = box.querySelector("#fpDriverPass").value;
     if (!user || !pass) return;
+
+    const sb = window.supabaseClient || window.sb || window.supabase;
+    if (user.includes("@") && sb?.auth) {
+      try {
+        const res = isRegister
+          ? await sb.auth.signUp({ email: user, password: pass })
+          : await sb.auth.signInWithPassword({ email: user, password: pass });
+
+        if (res?.error) {
+          alert(`Falha no login Supabase: ${res.error.message}`);
+          return;
+        }
+
+        const sessionData = res?.data?.session;
+        if (sessionData?.access_token) {
+          window.__FLEET_ACCESS_TOKEN__ = sessionData.access_token;
+        }
+        const displayName = res?.data?.user?.email || user;
+        localStorage.setItem(KEYS.session, JSON.stringify({ user, name: displayName }));
+        location.reload();
+        return;
+      } catch (err) {
+        alert(`Erro ao autenticar no Supabase: ${err?.message || err}`);
+        return;
+      }
+    }
+
     const passHash = await sha256(pass);
     const list = readJson(KEYS.drivers, drivers);
 
@@ -286,3 +318,4 @@ if (document.readyState === "loading") {
 } else {
   init();
 }
+
