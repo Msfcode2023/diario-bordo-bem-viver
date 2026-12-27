@@ -1,4 +1,24 @@
-﻿const CFG_KEY = "fleetpulse_supabase_cfg_v1";
+﻿function resolveBearerToken(fallbackKey = "") {
+  try {
+    if (window.__FLEET_ACCESS_TOKEN__) return window.__FLEET_ACCESS_TOKEN__;
+    if (window.supabase?.auth?.getSession) {
+      // Sessão sincronizada via cache local abaixo para chamadas síncronas
+    }
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("sb-") && k.endsWith("-auth-token")) {
+        const parsed = JSON.parse(localStorage.getItem(k) || "null");
+        const token =
+          parsed?.access_token ||
+          parsed?.currentSession?.access_token ||
+          parsed?.session?.access_token;
+        if (token) return token;
+      }
+    }
+  } catch (_) {}
+  return fallbackKey || "";
+}
+const CFG_KEY = "fleetpulse_supabase_cfg_v1";
 
 export function getSupabaseConfig() {
   try {
@@ -36,7 +56,7 @@ export async function testSupabaseConnection(cfg = getSupabaseConfig()) {
     const res = await fetch(endpoint, {
       headers: {
         apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`
+        Authorization: `Bearer ${resolveBearerToken(cfg.anonKey)}`
       }
     });
     if (!res.ok) {
@@ -54,7 +74,7 @@ export async function pushTableRows(table, rows, cfg = getSupabaseConfig()) {
     method: "POST",
     headers: {
       apikey: cfg.anonKey,
-      Authorization: `Bearer ${cfg.anonKey}`,
+      Authorization: `Bearer ${resolveBearerToken(cfg.anonKey)}`,
       "Content-Type": "application/json",
       Prefer: "resolution=merge-duplicates,return=minimal"
     },
@@ -72,7 +92,7 @@ export async function fetchPanelView(cfg = getSupabaseConfig(), fallbackRows = [
     const res = await fetch(endpoint, {
       headers: {
         apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
+        Authorization: `Bearer ${resolveBearerToken(cfg.anonKey)}`,
       },
     });
     if (!res.ok) {
@@ -94,7 +114,7 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
     const res = await fetch(endpoint, {
       headers: {
         apikey: cfg.anonKey,
-        Authorization: `Bearer ${cfg.anonKey}`,
+        Authorization: `Bearer ${resolveBearerToken(cfg.anonKey)}`,
       },
     });
     if (!res.ok) {
@@ -265,4 +285,5 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
     });
   });
 })();
+
 
