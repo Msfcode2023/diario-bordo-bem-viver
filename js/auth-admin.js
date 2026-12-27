@@ -17,14 +17,14 @@ export async function signInAdmin(supabase, loginOuEmail, password) {
 
   const { data: perfil, error: pErr } = await supabase
     .from("perfis")
-    .select("role, nome, ativo")
+    .select("role, nome_completo, ativo")
     .eq("id", data.user.id)
     .single();
 
   if (pErr) throw pErr;
   if (perfil.ativo === false) throw new Error("Perfil inativo.");
 
-  return { user: data.user, role: perfil.role, nome: perfil.nome };
+  return { user: data.user, role: perfil.role, nome: perfil.nome_completo };
 }
 
 export async function signOutAdmin(supabase) {
@@ -72,4 +72,5 @@ export async function excluirRegistro(supabase, tabela, id) {
   const { error } = await supabase.from(tabela).delete().eq("id", id);
   if (error) throw error;
 }
+
 
