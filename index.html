@@ -1064,7 +1064,20 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       </div>
     </form>
   </div>
-</div></body>
+</div><div id="loginModal" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:9999;">
+  <div style="background:#0f172a;color:#e2e8f0;padding:24px;border-radius:12px;width:100%;max-width:380px;border:1px solid #334155;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+      <strong>Login Administrativo</strong>
+      <button id="btnCloseLogin" type="button">&#10005;</button>
+    </div>
+    <form id="formLoginAdmin" style="display:flex;flex-direction:column;gap:12px;">
+      <input id="loginEmail" type="email" placeholder="E-mail do admin" required style="padding:10px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;" />
+      <input id="loginSenha" type="password" placeholder="Senha" required style="padding:10px;border-radius:8px;border:1px solid #475569;background:#020617;color:#fff;" />
+      <button type="submit" class="accent" style="padding:10px;border-radius:8px;">Entrar</button>
+    </form>
+  </div>
+</div>
+</body>
 </html>
 
 
@@ -1073,6 +1086,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 
 
+
 
 
 
