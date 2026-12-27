@@ -3,7 +3,6 @@
   resolveVehicleFromQr,
   getLastArrivalKm,
   hasOpenWorkshop,
-  createTrip,
   getDashboardMetrics
 } from "./fleet-local-core.js";
 
@@ -39,81 +38,122 @@ async function ensureDefaultDrivers() {
   return seeded;
 }
 
-function renderSvgCharts(container) {
+function injectCompactStyles() {
+  if (document.getElementById("fpCompactStyle")) return;
+  const style = document.createElement("style");
+  style.id = "fpCompactStyle";
+  style.textContent = `
+    #fpDriverBar {
+      display:flex; flex-wrap:wrap; gap:8px; align-items:center;
+      padding:8px 12px; margin:0 0 12px; border-radius:10px;
+      border:1px solid rgba(148,163,184,.22); background:rgba(15,23,42,.65);
+      font-size:13px;
+    }
+    #fpDriverBar input {
+      width:auto; min-width:140px; max-width:200px; padding:6px 9px;
+      border-radius:8px; border:1px solid rgba(148,163,184,.3);
+      background:#0b1220; color:#f8fafc;
+    }
+    #fpDriverBar button {
+      padding:6px 11px; border-radius:8px; cursor:pointer;
+      border:1px solid rgba(148,163,184,.3); background:#1e293b; color:#f8fafc;
+    }
+    #fpChartsBox {
+      display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
+      gap:12px; margin:0 0 14px;
+    }
+    .fp-chart-card {
+      border:1px solid rgba(148,163,184,.22); border-radius:12px;
+      padding:12px; background:rgba(15,23,42,.55);
+    }
+    .fp-chart-card h3 { margin:0 0 8px; font-size:13px; font-weight:600; color:#e2e8f0; }
+    .fp-chart-empty { color:#94a3b8; font-size:12px; padding:18px 0; text-align:center; }
+    .fp-bar-track { height:12px; border-radius:999px; background:#1e293b; overflow:hidden; display:flex; margin:8px 0; }
+  `;
+  document.head.appendChild(style);
+}
+
+function renderCharts(container) {
   const trips = readJson(KEYS.trips, []);
   const workshops = readJson(KEYS.workshops, []);
   const fuelings = readJson(KEYS.fuelings, []);
 
   const kmByPlate = {};
   for (const t of trips) {
-    const p = (t.placa || "SEM-PLACA").toUpperCase();
-    kmByPlate[p] = (kmByPlate[p] || 0) + (Number(t.km_rodado) || 0);
+    const p = (t.placa || "").toUpperCase().trim();
+    const km = Number(t.km_rodado) || 0;
+    if (p && km > 0) kmByPlate[p] = (kmByPlate[p] || 0) + km;
   }
-  const entries = Object.entries(kmByPlate).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const maxKm = Math.max(1, ...entries.map(([, v]) => v));
+  const topPlates = Object.entries(kmByPlate).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  const maxKm = Math.max(1, ...topPlates.map(([, v]) => v));
 
   const custoOficina = workshops.reduce((s, w) => s + (Number(w.custo) || 0), 0);
   const custoComb = fuelings.reduce((s, f) => s + (Number(f.total) || 0), 0);
-  const totalCusto = Math.max(1, custoOficina + custoComb);
-  const pctOficina = Math.round((custoOficina / totalCusto) * 100);
+  const total = custoOficina + custoComb;
+  const pctOficina = total > 0 ? Math.round((custoOficina / total) * 100) : 0;
+  const pctComb = total > 0 ? 100 - pctOficina : 0;
 
-  const barsSvg = entries.length
-    ? entries.map(([plate, km], i) => {
-        const y = 24 + i * 34;
-        const w = Math.max(8, Math.round((km / maxKm) * 240));
-        return `
-          <text x="0" y="${y + 14}" fill="#cbd5e1" font-size="12">${plate}</text>
-          <rect x="82" y="${y}" width="${w}" height="20" rx="4" fill="#38bdf8" />
-          <text x="${90 + w}" y="${y + 14}" fill="#f8fafc" font-size="12">${km} km</text>
-        `;
-      }).join("")
-    : `<text x="0" y="45" fill="#94a3b8" font-size="13">Sem KM concluído ainda</text>`;
+  const kmHtml = topPlates.length
+    ? topPlates.map(([plate, km]) => `
+        <div style="margin-bottom:7px;font-size:12px;">
+          <div style="display:flex;justify-content:space-between;"><span>${plate}</span><strong>${km} km</strong></div>
+          <div class="fp-bar-track" style="margin:3px 0 0;"><div style="width:${Math.round((km / maxKm) * 100)}%;background:#38bdf8;"></div></div>
+        </div>
+      `).join("")
+    : `<div class="fp-chart-empty">Sem KM concluído ainda</div>`;
+
+  const costHtml = total > 0
+    ? `
+      <div class="fp-bar-track">
+        <div style="width:${pctOficina}%;background:#f59e0b;"></div>
+        <div style="width:${pctComb}%;background:#22c55e;"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;color:#cbd5e1;">
+        <span>Oficina: R$ ${custoOficina.toFixed(2)} (${pctOficina}%)</span>
+        <span>Combustível: R$ ${custoComb.toFixed(2)} (${pctComb}%)</span>
+      </div>
+    `
+    : `
+      <div class="fp-bar-track"><div style="width:0%;"></div></div>
+      <div class="fp-chart-empty">Sem custos registados</div>
+    `;
 
   container.innerHTML = `
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin-top:12px;">
-      <div style="border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:12px;">
-        <div style="font-size:13px;opacity:.85;margin-bottom:6px;">KM por veículo (top 5)</div>
-        <svg viewBox="0 0 400 ${Math.max(90, 28 + entries.length * 34)}" style="width:100%;height:auto;">${barsSvg}</svg>
-      </div>
-      <div style="border:1px solid rgba(148,163,184,.25);border-radius:12px;padding:12px;">
-        <div style="font-size:13px;opacity:.85;margin-bottom:6px;">Custos: Oficina vs. Combustível</div>
-        <svg viewBox="0 0 360 110" style="width:100%;height:auto;">
-          <rect x="0" y="18" width="360" height="24" rx="6" fill="#22c55e" />
-          <rect x="0" y="18" width="${Math.round((pctOficina / 100) * 360)}" height="24" rx="6" fill="#f59e0b" />
-          <text x="0" y="68" fill="#fde68a" font-size="12">Oficina: R$ ${custoOficina.toFixed(2)} (${pctOficina}%)</text>
-          <text x="0" y="90" fill="#bbf7d0" font-size="12">Combustível: R$ ${custoComb.toFixed(2)} (${100 - pctOficina}%)</text>
-        </svg>
-      </div>
-    </div>
+    <div class="fp-chart-card"><h3>KM por veículo (top 5)</h3>${kmHtml}</div>
+    <div class="fp-chart-card"><h3>Oficina vs. Combustível</h3>${costHtml}</div>
   `;
 }
 
 async function init() {
+  injectCompactStyles();
   const drivers = await ensureDefaultDrivers();
   const qrMap = await loadQrMap();
   const session = readJson(KEYS.session, null);
 
+  document.getElementById("fpDriverBar")?.remove();
+  document.getElementById("fpChartsBox")?.remove();
+
+  const header = document.querySelector("header") || document.querySelector("main") || document.body;
+
   const bar = document.createElement("div");
   bar.id = "fpDriverBar";
-  bar.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;margin:10px 0;border:1px solid rgba(148,163,184,.25);border-radius:12px;";
   bar.innerHTML = session
-    ? `<span>Motorista ativo: <strong>${session.name}</strong> (${session.user})</span>
-       <button type="button" id="fpLogoutDriver">Trocar motorista</button>`
-    : `<input id="fpDriverUser" placeholder="Usuário (ex: motorista1)" style="padding:6px 8px;">
-       <input id="fpDriverPass" type="password" placeholder="Senha" style="padding:6px 8px;">
-       <button type="button" id="fpLoginDriver">Entrar (Motorista)</button>
-       <button type="button" id="fpRegisterDriver">Cadastrar motorista</button>
-       <span id="fpDriverMsg" style="font-size:12px;"></span>`;
+    ? `<span>Motorista: <strong>${session.name}</strong></span>
+       <button type="button" id="fpLogoutDriver">Trocar</button>`
+    : `<input id="fpDriverUser" placeholder="Usuário (motorista1)">
+       <input id="fpDriverPass" type="password" placeholder="Senha">
+       <button type="button" id="fpLoginDriver">Entrar</button>
+       <button type="button" id="fpRegisterDriver">Cadastrar</button>
+       <span id="fpDriverMsg" style="color:#fca5a5;"></span>`;
 
-  const host = document.querySelector("main") || document.body;
-  host.prepend(bar);
+  header.insertAdjacentElement("afterend", bar);
 
   const metrics = getDashboardMetrics();
   const chartsBox = document.createElement("div");
   chartsBox.id = "fpChartsBox";
-  chartsBox.innerHTML = `<div style="font-size:12px;opacity:.8;">Resumo: ${metrics.viagensAbertas} viagem(ns) aberta(s) • ${metrics.oficinasAbertas} OS aberta(s)</div>`;
+  chartsBox.title = `${metrics.viagensAbertas} viagem(ns) aberta(s) • ${metrics.oficinasAbertas} OS aberta(s)`;
   bar.insertAdjacentElement("afterend", chartsBox);
-  renderSvgCharts(chartsBox);
+  renderCharts(chartsBox);
 
   bar.querySelector("#fpLogoutDriver")?.addEventListener("click", () => {
     localStorage.removeItem(KEYS.session);
@@ -124,17 +164,11 @@ async function init() {
     const user = bar.querySelector("#fpDriverUser").value.trim().toLowerCase();
     const pass = bar.querySelector("#fpDriverPass").value;
     const msg = bar.querySelector("#fpDriverMsg");
-    if (!user || !pass) {
-      msg.textContent = "Informe usuário e senha.";
-      return;
-    }
+    if (!user || !pass) { msg.textContent = "Preencha usuário e senha."; return; }
     const passHash = await sha256(pass);
     const list = readJson(KEYS.drivers, drivers);
     if (isRegister) {
-      if (list.some(d => d.user === user)) {
-        msg.textContent = "Usuário já existe.";
-        return;
-      }
+      if (list.some(d => d.user === user)) { msg.textContent = "Já existe."; return; }
       const novo = { user, name: user, passHash };
       list.push(novo);
       localStorage.setItem(KEYS.drivers, JSON.stringify(list));
@@ -143,10 +177,7 @@ async function init() {
       return;
     }
     const found = list.find(d => d.user === user && d.passHash === passHash);
-    if (!found) {
-      msg.textContent = "Login ou senha inválidos.";
-      return;
-    }
+    if (!found) { msg.textContent = "Credenciais inválidas."; return; }
     localStorage.setItem(KEYS.session, JSON.stringify({ user: found.user, name: found.name }));
     location.reload();
   };
@@ -154,14 +185,12 @@ async function init() {
   bar.querySelector("#fpLoginDriver")?.addEventListener("click", () => authAction(false));
   bar.querySelector("#fpRegisterDriver")?.addEventListener("click", () => authAction(true));
 
-  // Autocompletar QR + KM inicial na aba de viagem existente
   const plateInput = document.querySelector("#viagemPlaca, #placaViagem, input[name*='placa' i]");
   const kmInput = document.querySelector("#viagemKmInicial, #kmInicial, input[name*='km_inicial' i], input[name*='km_saida' i]");
   const driverInput = document.querySelector("#viagemMotorista, #motoristaViagem, input[name*='motorista' i]");
-  if (session && driverInput && !driverInput.value) {
-    driverInput.value = session.name;
-  }
+  if (session && driverInput && !driverInput.value) driverInput.value = session.name;
 
+  document.getElementById("fpQrPlatesList")?.remove();
   const qrDatalist = document.createElement("datalist");
   qrDatalist.id = "fpQrPlatesList";
   qrDatalist.innerHTML = Object.entries(qrMap || {})
@@ -171,7 +200,7 @@ async function init() {
 
   if (plateInput) {
     plateInput.setAttribute("list", "fpQrPlatesList");
-    const sync = () => {
+    plateInput.addEventListener("change", () => {
       const vehicles = readJson("fleetpulse_vehicles_v1", []);
       const trips = readJson(KEYS.trips, []);
       const workshops = readJson(KEYS.workshops, []);
@@ -183,8 +212,7 @@ async function init() {
       if (hasOpenWorkshop(plate, workshops)) {
         alert(`Atenção: o veículo ${plate} está com OS aberta em oficina.`);
       }
-    };
-    plateInput.addEventListener("change", sync);
+    });
   }
 }
 
