@@ -107,3 +107,119 @@ export async function fetchVehicles(cfg = getSupabaseConfig(), fallbackRows = []
   }
 }
 
+
+(() => {
+  if (window.__fleetPulseTripBridgeBound) return;
+  window.__fleetPulseTripBridgeBound = true;
+
+  const vehicleUuidCache = new Map();
+
+  function getSupabaseConfig() {
+    const bridge = window.supabaseBridge || window.__supabaseBridge || {};
+    const url = (bridge.url || window.SUPABASE_URL || localStorage.getItem('supabase_url') || 'https://aigtimkrxaguyvdegxnj.supabase.co').replace(/\/+$/, '');
+    const key = bridge.anonKey || bridge.key || window.SUPABASE_ANON_KEY || localStorage.getItem('supabase_anon_key') || '';
+    return { url, key };
+  }
+
+  function getAuthToken(key) {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i) || '';
+        if (k.startsWith('sb-') && k.endsWith('-auth-token')) {
+          const parsed = JSON.parse(localStorage.getItem(k) || 'null');
+          const token = parsed?.access_token || parsed?.currentSession?.access_token;
+          if (token) return token;
+        }
+      }
+    } catch (_) {}
+    return key;
+  }
+
+  async function resolveVeiculoId(codigo) {
+    const code = String(codigo || '').trim();
+    if (!code) return null;
+    if (vehicleUuidCache.has(code)) return vehicleUuidCache.get(code);
+    const { url, key } = getSupabaseConfig();
+    if (!key) return null;
+    const bearer = getAuthToken(key);
+    const endpoint = `${url}/rest/v1/veiculos?select=id,codigo&codigo=eq.${encodeURIComponent(code)}&limit=1`;
+    const res = await fetch(endpoint, {
+      headers: { apikey: key, Authorization: `Bearer ${bearer}` }
+    });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    const id = rows?.[0]?.id || null;
+    if (id) vehicleUuidCache.set(code, id);
+    return id;
+  }
+
+  function persistLocalTripSupabaseId(localId, supabaseId) {
+    if (!localId || !supabaseId) return;
+    try {
+      const raw = localStorage.getItem('fleetpulse_trips_v1');
+      const trips = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(trips)) return;
+      const idx = trips.findIndex(t => String(t.id) === String(localId));
+      if (idx !== -1) {
+        trips[idx] = { ...trips[idx], supabase_id: supabaseId };
+        localStorage.setItem('fleetpulse_trips_v1', JSON.stringify(trips));
+      }
+    } catch (_) {}
+  }
+
+  async function syncTripEvent(detail) {
+    const { type, record } = detail || {};
+    if (!record || (type !== 'departure' && type !== 'return')) return;
+    const { url, key } = getSupabaseConfig();
+    if (!key) return;
+    const bearer = getAuthToken(key);
+    const headers = {
+      apikey: key,
+      Authorization: `Bearer ${bearer}`,
+      'Content-Type': 'application/json',
+      Prefer: 'return=representation'
+    };
+
+    if (type === 'departure') {
+      const veiculoId = record.veiculo_id || await resolveVeiculoId(record.veiculo_codigo || record.vehicleCode);
+      if (!veiculoId) return;
+      const body = {
+        veiculo_id: veiculoId,
+        status: 'em_andamento',
+        saida_em: record.saida_em ? new Date(record.saida_em).toISOString() : new Date().toISOString(),
+        km_saida: Number(record.km_saida ?? record.kmStart ?? 0),
+        destino: String(record.destino || record.destination || '').trim(),
+        finalidade: String(record.finalidade || record.purpose || 'Operacional').trim(),
+        checklist_saida: record.checklist_saida || {},
+        observacoes: [record.condutor_nome ? `Condutor: ${record.condutor_nome}` : '', record.observacoes || ''].filter(Boolean).join(' | ') || null
+      };
+      const res = await fetch(`${url}/rest/v1/viagens`, { method: 'POST', headers, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`POST /viagens falhou (${res.status})`);
+      const created = await res.json();
+      const supaId = created?.[0]?.id;
+      if (supaId) persistLocalTripSupabaseId(record.id, supaId);
+      return;
+    }
+
+    if (type === 'return') {
+      const targetId = record.supabase_id || record.id;
+      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if (!uuidRegex.test(String(targetId || ''))) return;
+      const body = {
+        status: 'concluida',
+        retorno_em: record.retorno_em ? new Date(record.retorno_em).toISOString() : new Date().toISOString(),
+        km_retorno: Number(record.km_retorno ?? record.kmReturn ?? 0),
+        checklist_retorno: record.checklist_retorno || {},
+        observacoes: [record.observacoes || '', record.observacoes_retorno ? `Retorno: ${record.observacoes_retorno}` : ''].filter(Boolean).join(' | ') || null
+      };
+      const res = await fetch(`${url}/rest/v1/viagens?id=eq.${encodeURIComponent(targetId)}`, { method: 'PATCH', headers, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`PATCH /viagens falhou (${res.status})`);
+    }
+  }
+
+  window.addEventListener('fleetpulse:trip-submit', (ev) => {
+    syncTripEvent(ev.detail).catch((err) => {
+      console.warn('[supabase-bridge] Falha ao sincronizar viagem (mantido em localStorage):', err);
+    });
+  });
+})();
