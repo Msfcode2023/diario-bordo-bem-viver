@@ -539,7 +539,32 @@
       renderAbastecimentos();
     }
 
-    async function refreshSession() { state.isAdmin = true; applyAdminUI(); }
+    async function refreshSession() {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const session = data?.session || null;
+        const user = session?.user || null;
+        state.userEmail = user?.email || "";
+        state.profileName = "";
+        state.isAdmin = Boolean(session && user);
+
+        if (state.isAdmin && user) {
+          const { data: perfil } = await supabase
+            .from("perfis")
+            .select("nome, role, ativo")
+            .eq("id", user.id)
+            .maybeSingle();
+          if (perfil && perfil.ativo !== false) {
+            state.profileName = perfil.nome || "";
+          }
+        }
+      } catch (_) {
+        state.isAdmin = false;
+        state.userEmail = "";
+        state.profileName = "";
+      }
+      applyAdminUI();
+    }
 
     async function loadData() {
       const { data: veics, error: vErr } = await supabase
@@ -1048,6 +1073,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 
 
+
 
 
 
