@@ -2054,7 +2054,21 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       if (isErr) console.error(msg); else console.log(msg);
     }
 
+    
+    function ocultarCardQrFrota() {
+      document.querySelectorAll("#tab-viagens .card, #tab-viagens section, #tab-viagens div").forEach((el) => {
+        if (el.id === "formViagemSaida" || el.id === "formViagemChegada" || el.id === "tabelaViagensPercurso") return;
+        const h = el.querySelector(":scope > h1, :scope > h2, :scope > h3, :scope > h4");
+        if (h && /qr\s*codes/i.test(h.textContent || "")) {
+          const card = el.closest(".card") || el;
+          card.style.setProperty("display", "none", "important");
+          card.remove();
+        }
+      });
+    }
+
     async function syncViagensPercurso() {
+      ocultarCardQrFrota();
 
     document.querySelectorAll("#tab-viagens h3, #tab-viagens h2").forEach((el) => {
       if (/qr\s*codes/i.test(el.textContent || "")) {
