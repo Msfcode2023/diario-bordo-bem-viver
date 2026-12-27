@@ -15,7 +15,7 @@ export async function listarViagens(supabase, veiculos = []) {
   const { data, error } = await supabase
     .from("viagens")
     .select("*")
-    .order("created_at", { ascending: false })
+    .order("criado_em", { ascending: false })
     .limit(150);
 
   if (error) throw error;
@@ -142,3 +142,4 @@ export function renderTabelaViagens(tbodyEl, viagens, { isAdmin = false } = {}) 
     `;
   }).join("");
 }
+
