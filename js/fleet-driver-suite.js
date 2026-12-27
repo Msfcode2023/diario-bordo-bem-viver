@@ -38,45 +38,69 @@ async function ensureDefaultDrivers() {
   return seeded;
 }
 
-function injectCompactStyles() {
-  if (document.getElementById("fpCompactStyle")) return;
+function getPulseTabContainer() {
+  return (
+    document.querySelector("#tab-pulse") ||
+    document.querySelector("[data-tab-panel='pulse']") ||
+    [...document.querySelectorAll("section, div")].find(
+      el => el.querySelector("h2, h3")?.textContent?.trim() === "Pulse"
+    ) ||
+    null
+  );
+}
+
+function isPulseActive() {
+  const tab = getPulseTabContainer();
+  if (!tab) return false;
+  if (tab.classList.contains("hidden") || tab.hidden) return false;
+  const activeBtn = [...document.querySelectorAll("button, [role='tab']")].find(
+    b => b.textContent?.trim() === "Pulse"
+  );
+  if (!activeBtn) return true;
+  return (
+    activeBtn.classList.contains("active") ||
+    activeBtn.getAttribute("aria-selected") === "true" ||
+    getComputedStyle(activeBtn).backgroundColor !== "rgba(0, 0, 0, 0)"
+  );
+}
+
+function injectScopedStyles() {
+  if (document.getElementById("fpScopedStyle")) return;
   const style = document.createElement("style");
-  style.id = "fpCompactStyle";
+  style.id = "fpScopedStyle";
   style.textContent = `
-    #fpDriverBar {
-      display:flex; flex-wrap:wrap; gap:8px; align-items:center;
-      padding:8px 12px; margin:0 0 12px; border-radius:10px;
-      border:1px solid rgba(148,163,184,.22); background:rgba(15,23,42,.65);
-      font-size:13px;
+    .fp-header-auth {
+      display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center;
+      margin-left:auto; font-size:12px;
     }
-    #fpDriverBar input {
-      width:auto; min-width:140px; max-width:200px; padding:6px 9px;
-      border-radius:8px; border:1px solid rgba(148,163,184,.3);
-      background:#0b1220; color:#f8fafc;
+    .fp-header-auth input {
+      width:128px; padding:5px 8px; border-radius:8px;
+      border:1px solid rgba(148,163,184,.28); background:#0b1220; color:#f8fafc;
     }
-    #fpDriverBar button {
-      padding:6px 11px; border-radius:8px; cursor:pointer;
-      border:1px solid rgba(148,163,184,.3); background:#1e293b; color:#f8fafc;
+    .fp-header-auth button {
+      padding:5px 10px; border-radius:8px; cursor:pointer;
+      border:1px solid rgba(148,163,184,.28); background:#172338; color:#f8fafc;
     }
-    #fpChartsBox {
+    #fpPulseCharts {
       display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr));
-      gap:12px; margin:0 0 14px;
+      gap:12px; margin-top:12px;
     }
-    .fp-chart-card {
-      border:1px solid rgba(148,163,184,.22); border-radius:12px;
-      padding:12px; background:rgba(15,23,42,.55);
+    .fp-pulse-card {
+      border:1px solid rgba(148,163,184,.18); border-radius:12px;
+      padding:12px; background:rgba(15,23,42,.45);
     }
-    .fp-chart-card h3 { margin:0 0 8px; font-size:13px; font-weight:600; color:#e2e8f0; }
-    .fp-chart-empty { color:#94a3b8; font-size:12px; padding:18px 0; text-align:center; }
-    .fp-bar-track { height:12px; border-radius:999px; background:#1e293b; overflow:hidden; display:flex; margin:8px 0; }
+    .fp-pulse-card h4 { margin:0 0 8px; font-size:13px; font-weight:600; color:#e2e8f0; }
+    .fp-bar-track { height:10px; border-radius:999px; background:#1e293b; overflow:hidden; display:flex; margin:6px 0; }
+    .fp-muted { color:#94a3b8; font-size:12px; }
   `;
   document.head.appendChild(style);
 }
 
-function renderCharts(container) {
+function renderPulseCharts(container) {
   const trips = readJson(KEYS.trips, []);
   const workshops = readJson(KEYS.workshops, []);
   const fuelings = readJson(KEYS.fuelings, []);
+  const m = getDashboardMetrics();
 
   const kmByPlate = {};
   for (const t of trips) {
@@ -97,10 +121,10 @@ function renderCharts(container) {
     ? topPlates.map(([plate, km]) => `
         <div style="margin-bottom:7px;font-size:12px;">
           <div style="display:flex;justify-content:space-between;"><span>${plate}</span><strong>${km} km</strong></div>
-          <div class="fp-bar-track" style="margin:3px 0 0;"><div style="width:${Math.round((km / maxKm) * 100)}%;background:#38bdf8;"></div></div>
+          <div class="fp-bar-track"><div style="width:${Math.round((km / maxKm) * 100)}%;background:#38bdf8;"></div></div>
         </div>
       `).join("")
-    : `<div class="fp-chart-empty">Sem KM concluído ainda</div>`;
+    : `<div class="fp-muted">Sem KM concluído ainda.</div>`;
 
   const costHtml = total > 0
     ? `
@@ -114,61 +138,60 @@ function renderCharts(container) {
       </div>
     `
     : `
-      <div class="fp-bar-track"><div style="width:0%;"></div></div>
-      <div class="fp-chart-empty">Sem custos registados</div>
+      <div class="fp-bar-track"></div>
+      <div class="fp-muted">Sem custos registrados no modo local.</div>
     `;
 
   container.innerHTML = `
-    <div class="fp-chart-card"><h3>KM por veículo (top 5)</h3>${kmHtml}</div>
-    <div class="fp-chart-card"><h3>Oficina vs. Combustível</h3>${costHtml}</div>
+    <div class="fp-pulse-card">
+      <h4>KM por veículo (top 5)</h4>
+      ${kmHtml}
+    </div>
+    <div class="fp-pulse-card">
+      <h4>Oficina vs. Combustível</h4>
+      ${costHtml}
+      <div class="fp-muted" style="margin-top:8px;">
+        Abertas: ${m.viagensAbertas} viagem(ns) • ${m.oficinasAbertas} OS
+      </div>
+    </div>
   `;
 }
 
-async function init() {
-  injectCompactStyles();
-  const drivers = await ensureDefaultDrivers();
-  const qrMap = await loadQrMap();
-  const session = readJson(KEYS.session, null);
-
+function mountHeaderAuth(drivers, session) {
   document.getElementById("fpDriverBar")?.remove();
-  document.getElementById("fpChartsBox")?.remove();
+  document.querySelector(".fp-header-auth")?.remove();
 
-  const header = document.querySelector("header") || document.querySelector("main") || document.body;
+  const actionsHost =
+    document.querySelector(".header-actions") ||
+    document.querySelector("header") ||
+    document.body;
 
-  const bar = document.createElement("div");
-  bar.id = "fpDriverBar";
-  bar.innerHTML = session
+  const box = document.createElement("div");
+  box.className = "fp-header-auth";
+  box.innerHTML = session
     ? `<span>Motorista: <strong>${session.name}</strong></span>
-       <button type="button" id="fpLogoutDriver">Trocar</button>`
-    : `<input id="fpDriverUser" placeholder="Usuário (motorista1)">
-       <input id="fpDriverPass" type="password" placeholder="Senha">
+       <button type="button" id="fpLogoutDriver">Sair</button>`
+    : `<input id="fpDriverUser" placeholder="Motorista" autocomplete="username">
+       <input id="fpDriverPass" type="password" placeholder="Senha" autocomplete="current-password">
        <button type="button" id="fpLoginDriver">Entrar</button>
-       <button type="button" id="fpRegisterDriver">Cadastrar</button>
-       <span id="fpDriverMsg" style="color:#fca5a5;"></span>`;
+       <button type="button" id="fpRegisterDriver">Criar</button>`;
 
-  header.insertAdjacentElement("afterend", bar);
+  actionsHost.appendChild(box);
 
-  const metrics = getDashboardMetrics();
-  const chartsBox = document.createElement("div");
-  chartsBox.id = "fpChartsBox";
-  chartsBox.title = `${metrics.viagensAbertas} viagem(ns) aberta(s) • ${metrics.oficinasAbertas} OS aberta(s)`;
-  bar.insertAdjacentElement("afterend", chartsBox);
-  renderCharts(chartsBox);
-
-  bar.querySelector("#fpLogoutDriver")?.addEventListener("click", () => {
+  box.querySelector("#fpLogoutDriver")?.addEventListener("click", () => {
     localStorage.removeItem(KEYS.session);
     location.reload();
   });
 
   const authAction = async (isRegister) => {
-    const user = bar.querySelector("#fpDriverUser").value.trim().toLowerCase();
-    const pass = bar.querySelector("#fpDriverPass").value;
-    const msg = bar.querySelector("#fpDriverMsg");
-    if (!user || !pass) { msg.textContent = "Preencha usuário e senha."; return; }
+    const user = box.querySelector("#fpDriverUser").value.trim().toLowerCase();
+    const pass = box.querySelector("#fpDriverPass").value;
+    if (!user || !pass) return;
     const passHash = await sha256(pass);
     const list = readJson(KEYS.drivers, drivers);
+
     if (isRegister) {
-      if (list.some(d => d.user === user)) { msg.textContent = "Já existe."; return; }
+      if (list.some(d => d.user === user)) return;
       const novo = { user, name: user, passHash };
       list.push(novo);
       localStorage.setItem(KEYS.drivers, JSON.stringify(list));
@@ -176,19 +199,61 @@ async function init() {
       location.reload();
       return;
     }
+
     const found = list.find(d => d.user === user && d.passHash === passHash);
-    if (!found) { msg.textContent = "Credenciais inválidas."; return; }
+    if (!found) return;
     localStorage.setItem(KEYS.session, JSON.stringify({ user: found.user, name: found.name }));
     location.reload();
   };
 
-  bar.querySelector("#fpLoginDriver")?.addEventListener("click", () => authAction(false));
-  bar.querySelector("#fpRegisterDriver")?.addEventListener("click", () => authAction(true));
+  box.querySelector("#fpLoginDriver")?.addEventListener("click", () => authAction(false));
+  box.querySelector("#fpRegisterDriver")?.addEventListener("click", () => authAction(true));
+}
+
+function syncPulseTab() {
+  document.getElementById("fpChartsBox")?.remove();
+  const pulseTab = getPulseTabContainer();
+  if (!pulseTab) return;
+
+  const loadingNode = [...pulseTab.querySelectorAll("p, div, span")].find(
+    el => el.children.length === 0 && (el.textContent || "").includes("Carregando indicadores")
+  );
+  if (loadingNode) {
+    loadingNode.textContent = "Indicadores locais ativos (sem Supabase conectado).";
+    loadingNode.classList.add("fp-muted");
+  }
+
+  let charts = document.getElementById("fpPulseCharts");
+  if (!charts) {
+    charts = document.createElement("div");
+    charts.id = "fpPulseCharts";
+    pulseTab.appendChild(charts);
+  }
+  charts.hidden = !isPulseActive();
+  if (!charts.hidden) {
+    renderPulseCharts(charts);
+  }
+}
+
+async function init() {
+  injectScopedStyles();
+  const drivers = await ensureDefaultDrivers();
+  const qrMap = await loadQrMap();
+  const session = readJson(KEYS.session, null);
+
+  mountHeaderAuth(drivers, session);
+  syncPulseTab();
+
+  document.addEventListener("click", () => {
+    setTimeout(syncPulseTab, 0);
+  });
 
   const plateInput = document.querySelector("#viagemPlaca, #placaViagem, input[name*='placa' i]");
   const kmInput = document.querySelector("#viagemKmInicial, #kmInicial, input[name*='km_inicial' i], input[name*='km_saida' i]");
   const driverInput = document.querySelector("#viagemMotorista, #motoristaViagem, input[name*='motorista' i]");
-  if (session && driverInput && !driverInput.value) driverInput.value = session.name;
+  if (session && driverInput && !driverInput.value) {
+    driverInput.value = session.name;
+  }
 
   document.getElementById("fpQrPlatesList")?.remove();
   const qrDatalist = document.createElement("datalist");
