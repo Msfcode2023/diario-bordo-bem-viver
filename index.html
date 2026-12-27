@@ -520,7 +520,7 @@
     function applyAdminUI() {
       const badge = $("#authBadge");
       if (state.isAdmin) {
-        badge.textContent = `Admin: ${state.profileName || "Coordenação"}`;
+        badge.textContent = `Admin: ${state.profileName || state.userEmail || "Sem sessão"}`;
         badge.className = "badge admin";
         $("#btnOpenLogin").classList.add("hidden");
         $("#btnLogout").classList.remove("hidden");
@@ -1029,7 +1029,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 <div id="recoveryModal" class="modal-backdrop hidden">
   <div class="modal">
     <h3>Definir nova palavra-passe</h3>
-    <p>Conta: coordenacao@lardosidososbg.com.br</p>
+    <p>Conta: fazendafiladelfiamarquinhos@gmail.com</p>
     <form id="formNovaSenha" class="stack">
       <input id="novaSenhaInput" type="password" minlength="6" placeholder="Nova palavra-passe" required />
       <input id="confirmaSenhaInput" type="password" minlength="6" placeholder="Confirmar palavra-passe" required />
@@ -1048,6 +1048,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 
 
+
 
 
 

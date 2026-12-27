@@ -1,7 +1,5 @@
 ﻿const LOGIN_ALIAS_EMAIL = {
-  "COORDENACAO": "coordenacao@lardosidososbg.com.br",
-  "COORDENAÇÃO": "coordenacao@lardosidososbg.com.br",
-  "MARCOS FREITAS": "coordenacao@lardosidososbg.com.br"
+  "MARCOS FREITAS": "fazendafiladelfiamarquinhos@gmail.com"
 };
 
 export function resolverEmailLogin(loginInput) {
@@ -74,3 +72,4 @@ export async function excluirRegistro(supabase, tabela, id) {
   const { error } = await supabase.from(tabela).delete().eq("id", id);
   if (error) throw error;
 }
+
