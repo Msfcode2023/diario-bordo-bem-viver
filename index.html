@@ -986,7 +986,42 @@ document.querySelector("#formFecharViagem")?.addEventListener("submit", async (e
 
 preencherSelectViagens();
 await carregarViagens();
-</script>
+
+if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
+  const hashTemRecovery = window.location.hash.includes("type=recovery") || window.location.hash.includes("access_token=");
+  if (hashTemRecovery) {
+    document.querySelector("#recoveryModal")?.classList.remove("hidden");
+  }
+
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "PASSWORD_RECOVERY") {
+      document.querySelector("#recoveryModal")?.classList.remove("hidden");
+    }
+  });
+
+  document.querySelector("#btnCancelarRecovery")?.addEventListener("click", () => {
+    document.querySelector("#recoveryModal")?.classList.add("hidden");
+  });
+
+  document.querySelector("#formNovaSenha")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const s1 = document.querySelector("#novaSenhaInput")?.value || "";
+    const s2 = document.querySelector("#confirmaSenhaInput")?.value || "";
+    if (s1.length < 6 || s1 !== s2) {
+      if (typeof showToast === "function") showToast("As palavras-passe têm de coincidir (mín. 6 caracteres).");
+      return;
+    }
+    try {
+      const { error } = await supabase.auth.updateUser({ password: s1 });
+      if (error) throw error;
+      document.querySelector("#recoveryModal")?.classList.add("hidden");
+      history.replaceState(null, "", window.location.pathname);
+      if (typeof showToast === "function") showToast("Palavra-passe atualizada com sucesso.");
+    } catch (err) {
+      if (typeof showToast === "function") showToast("Erro ao atualizar senha: " + err.message);
+    }
+  });
+}</script>
 <div id="fecharViagemModal" class="modal-backdrop hidden">
   <div class="modal">
     <h3>Fechar Viagem</h3>
@@ -1014,7 +1049,22 @@ await carregarViagens();
   </div>
 </div>
 
-</body>
+
+<div id="recoveryModal" class="modal-backdrop hidden">
+  <div class="modal">
+    <h3>Definir nova palavra-passe</h3>
+    <p>Conta: coordenacao@lardosidososbg.com.br</p>
+    <form id="formNovaSenha" class="stack">
+      <input id="novaSenhaInput" type="password" minlength="6" placeholder="Nova palavra-passe" required />
+      <input id="confirmaSenhaInput" type="password" minlength="6" placeholder="Confirmar palavra-passe" required />
+      <div class="row">
+        <button type="button" id="btnCancelarRecovery">Cancelar</button>
+        <button type="submit" id="btnSalvarRecovery">Guardar senha</button>
+      </div>
+    </form>
+  </div>
+</div></body>
 </html>
+
 
 
