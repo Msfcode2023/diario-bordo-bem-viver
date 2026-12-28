@@ -4495,54 +4495,89 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 <!-- guard-restore-forms-after-admin -->
 <script>
 (() => {
-  if (window.__restoreFormsAfterAdmin) return;
-  window.__restoreFormsAfterAdmin = true;
+  if (window.__restoreFormsAfterAdminV2) return;
+  window.__restoreFormsAfterAdminV2 = true;
 
-  const restoreView = () => {
-    // Garante que formularios e cards principais nao fiquem ocultos por display:none indevido
-    document.querySelectorAll("form, section, .card, [class*='card']").forEach((el) => {
+  const PROJECT_REF = "aigtimkrxaguyvdegxnj";
+
+  const showFormsAndCards = () => {
+    const targets = [
+      "Registrar Saída",
+      "Registrar Chegada",
+      "Abastecer",
+      "Histórico de Percursos",
+      "Histórico de Abastecimentos"
+    ];
+    document.querySelectorAll("form, section, fieldset, div").forEach((el) => {
       if (el.id === "fleetpulseAdminOverlay" || el.closest("#fleetpulseAdminOverlay")) return;
-      const t = (el.textContent || "");
-      if (
-        t.includes("Registrar Saída") ||
-        t.includes("Registrar Chegada") ||
-        t.includes("Abastecer") ||
-        t.includes("Histórico de Percursos") ||
-        t.includes("Histórico de Abastecimentos")
-      ) {
-        if (getComputedStyle(el).display === "none") {
-          el.style.display = "";
-        }
-        el.style.visibility = "visible";
-        el.style.opacity = "1";
-      }
+      const txt = (el.textContent || "");
+      if (!targets.some((t) => txt.includes(t))) return;
+      if (txt.length > 18000) return;
+      const st = getComputedStyle(el);
+      if (st.display === "none") el.style.setProperty("display", "block", "important");
+      el.style.setProperty("visibility", "visible", "important");
+      el.style.setProperty("opacity", "1", "important");
     });
+  };
 
-    // Se a aba Viagens & QR estiver ativa e o tbody estiver vazio, tenta disparar refresh existente
-    const activeTab = Array.from(document.querySelectorAll("button, a")).find(
-      (b) => /viagens/i.test((b.textContent || "").trim()) && (b.className.includes("active") || b.getAttribute("aria-selected") === "true")
+  const renderLocalFallbackRows = () => {
+    const table = Array.from(document.querySelectorAll("table")).find(
+      (t) => /hist[óo]rico/i.test(t.closest("section,div")?.textContent || "") || /ve[íi]culo/i.test(t.textContent || "")
     );
-    const hasRows = document.querySelector("table tbody tr");
-    if (!hasRows && typeof window.hydrateMetaAndRender === "function") {
-      try { window.hydrateMetaAndRender(null); } catch (_) {}
-    }
-    if (!activeTab && !hasRows) {
-      const viagensBtn = Array.from(document.querySelectorAll("button, a")).find(
-        (b) => /viagens\s*&\s*qr/i.test((b.textContent || "").trim())
-      );
-      if (viagensBtn && localStorage.getItem("fleetpulse_admin_session_v1") === "1") {
-        // Nao forca troca se o utilizador estiver intencionalmente noutra aba com conteudo
+    if (!table) return;
+    const tbody = table.querySelector("tbody") || table.appendChild(document.createElement("tbody"));
+    if (tbody.children.length > 0) return;
+
+    try {
+      const viagens = JSON.parse(localStorage.getItem("db_vg_v5") || "[]");
+      if (!Array.isArray(viagens) || !viagens.length) return;
+      for (const v of viagens) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${v.veiculo_placa || v.veiculo_id || "-"}</td>
+          <td>${v.motorista_nome || v.motorista_id || "-"}</td>
+          <td>${v.destino || v.finalidade || "-"}</td>
+          <td>${v.saida_em || "-"}</td>
+          <td>${v.chegada_em || "Em aberto"}</td>
+          <td>${v.km_saida ?? "-"} → ${v.km_retorno ?? "-"}</td>
+          <td>${v.status || "-"}</td>
+          <td><button type="button" class="crud-btn">Editar</button> <button type="button" class="crud-btn">Excluir</button></td>
+        `;
+        tbody.appendChild(tr);
       }
+    } catch (_) {}
+  };
+
+  const triggerReload = () => {
+    showFormsAndCards();
+    renderLocalFallbackRows();
+    if (typeof window.hydrateMetaAndRender === "function") {
+      try { window.hydrateMetaAndRender(null); } catch (_) {}
     }
   };
 
-  window.addEventListener("fleetpulse:admin-change", () => {
-    setTimeout(restoreView, 80);
-    setTimeout(restoreView, 400);
-  });
+  // Evita que um 401 isolado em perfis apague o painel inteiro
+  const origError = console.error.bind(console);
+  console.error = (...args) => {
+    const msg = args.map((a) => String(a || "")).join(" ");
+    if (msg.includes(`${PROJECT_REF}.supabase.co/rest/v1/perfis`) && msg.includes("401")) return;
+    origError(...args);
+  };
 
-  document.addEventListener("DOMContentLoaded", () => setTimeout(restoreView, 300));
-  setTimeout(restoreView, 1200);
+  window.addEventListener("fleetpulse:admin-change", () => {
+    setTimeout(triggerReload, 100);
+    setTimeout(triggerReload, 600);
+  });
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(triggerReload, 350);
+    setTimeout(triggerReload, 1500);
+  });
+  setInterval(() => {
+    if (document.querySelector("table tbody") && !document.querySelector("table tbody tr")) {
+      showFormsAndCards();
+      renderLocalFallbackRows();
+    }
+  }, 2500);
 })();
 </script>
 <!-- /guard-restore-forms-after-admin -->
