@@ -3282,6 +3282,310 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-historico-motorista-nome -->
+<!-- guard-ui-auth-historico-crud -->
+<style>
+  /* Oculta campos de e-mail, senha e botões Entrar/Criar na barra superior */
+  input[type="password"],
+  input[autocomplete="current-password"],
+  input[placeholder*="senha" i],
+  input[placeholder*="e-mail" i],
+  input[type="email"] {
+    display: none !important;
+  }
+  .auth-login-box,
+  [data-auth-form],
+  .login-controls {
+    display: none !important;
+  }
+  .crud-btn {
+    padding: 4px 8px;
+    margin-left: 4px;
+    border-radius: 6px;
+    border: 1px solid rgba(148,163,184,0.35);
+    background: rgba(15,23,42,0.85);
+    color: #e2e8f0;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .crud-btn.danger {
+    border-color: rgba(248,113,113,0.55);
+    color: #fca5a5;
+  }
+  #modalEditViagemBackdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2,6,23,0.75);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 99999;
+  }
+  #modalEditViagem {
+    width: min(460px, 92vw);
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(148,163,184,0.35);
+    border-radius: 12px;
+    padding: 18px;
+    display: grid;
+    gap: 10px;
+  }
+  #modalEditViagem input,
+  #modalEditViagem select {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(148,163,184,0.35);
+    background: #1e293b;
+    color: #f8fafc;
+  }
+</style>
+
+<div id="modalEditViagemBackdrop" role="dialog" aria-modal="true">
+  <form id="modalEditViagem">
+    <strong>Editar percurso</strong>
+    <input type="hidden" id="editViagemId" />
+    <label>Destino / finalidade
+      <input type="text" id="editDestino" required />
+    </label>
+    <label>KM saída
+      <input type="number" step="0.1" id="editKmSaida" />
+    </label>
+    <label>KM retorno
+      <input type="number" step="0.1" id="editKmRetorno" />
+    </label>
+    <label>Status
+      <select id="editStatus">
+        <option value="em_andamento">em_andamento</option>
+        <option value="concluida">concluida</option>
+      </select>
+    </label>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
+      <button type="button" class="crud-btn" id="btnCancelarEditViagem">Cancelar</button>
+      <button type="submit" class="crud-btn" style="background:#0284c7;border-color:#38bdf8;color:#fff;">Salvar</button>
+    </div>
+  </form>
+</div>
+
+<script>
+(() => {
+  if (window.__uiAuthHistoricoCrudInstalled) return;
+  window.__uiAuthHistoricoCrudInstalled = true;
+
+  const BASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  const KNOWN_NAMES = new Map([
+    ["7c951954-abcd-46b1-b01c-0633c1109c05", "Marcos Freitas"],
+    ["60f0abed-f68d-498b-8f37-3e5960227f2a", "Warlei Alves"]
+  ]);
+
+  const hideAuthInputs = () => {
+    const btns = Array.from(document.querySelectorAll("button, a"));
+    for (const el of btns) {
+      const t = (el.textContent || "").trim().toLowerCase();
+      if (t === "entrar" || t === "criar") {
+        el.style.display = "none";
+        const parent = el.parentElement;
+        if (parent) {
+          const inputs = parent.querySelectorAll("input");
+          const hasPassOrEmail = Array.from(inputs).some((i) =>
+            i.type === "password" || i.type === "email" || /senha|e-?mail/i.test(i.placeholder || "")
+          );
+          if (hasPassOrEmail) {
+            for (const i of inputs) i.style.display = "none";
+          }
+        }
+      }
+    }
+  };
+
+  const getApiHeaders = () => {
+    let apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || "";
+    let token = "";
+    try {
+      const k = Object.keys(localStorage).find((key) => /^sb-.*-auth-token$/.test(key));
+      const p = k ? JSON.parse(localStorage.getItem(k) || "null") : null;
+      token = p?.access_token || p?.currentSession?.access_token || "";
+      if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
+    } catch (_) {}
+    if (!apikey) return null;
+    return {
+      apikey,
+      Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    };
+  };
+
+  let nameMapCache = null;
+  const loadNames = async () => {
+    if (nameMapCache) return nameMapCache;
+    const map = new Map(KNOWN_NAMES);
+    const hdrs = getApiHeaders();
+    if (hdrs) {
+      try {
+        const [mRes, pRes] = await Promise.all([
+          fetch(`${BASE_URL}/rest/v1/motoristas?select=id,nome_completo`, { headers: hdrs }),
+          fetch(`${BASE_URL}/rest/v1/perfis?select=id,nome_completo`, { headers: hdrs })
+        ]);
+        const mRows = mRes.ok ? await mRes.json().catch(() => []) : [];
+        const pRows = pRes.ok ? await pRes.json().catch(() => []) : [];
+        for (const r of [...mRows, ...pRows]) {
+          if (r?.id && r?.nome_completo) map.set(String(r.id).toLowerCase(), String(r.nome_completo).trim());
+        }
+      } catch (_) {}
+    }
+    nameMapCache = map;
+    return map;
+  };
+
+  let tripsCache = new Map();
+  const loadTripsMeta = async () => {
+    const hdrs = getApiHeaders();
+    if (!hdrs) return;
+    try {
+      const res = await fetch(`${BASE_URL}/rest/v1/viagens?select=id,condutor_id,motorista_id,destino,finalidade,km_saida,km_retorno,status&order=saida_em.desc&limit=100`, {
+        headers: hdrs
+      });
+      if (!res.ok) return;
+      const rows = await res.json().catch(() => []);
+      tripsCache = new Map(rows.map((r) => [String(r.id), r]));
+    } catch (_) {}
+  };
+
+  const openEditModal = (trip) => {
+    const backdrop = document.getElementById("modalEditViagemBackdrop");
+    if (!backdrop || !trip) return;
+    document.getElementById("editViagemId").value = trip.id;
+    document.getElementById("editDestino").value = trip.destino || trip.finalidade || "";
+    document.getElementById("editKmSaida").value = trip.km_saida ?? "";
+    document.getElementById("editKmRetorno").value = trip.km_retorno ?? "";
+    document.getElementById("editStatus").value = trip.status || "em_andamento";
+    backdrop.style.display = "flex";
+  };
+
+  const closeEditModal = () => {
+    const backdrop = document.getElementById("modalEditViagemBackdrop");
+    if (backdrop) backdrop.style.display = "none";
+  };
+
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.id === "btnCancelarEditViagem") closeEditModal();
+  });
+
+  document.addEventListener("submit", async (e) => {
+    if (!e.target || e.target.id !== "modalEditViagem") return;
+    e.preventDefault();
+    const hdrs = getApiHeaders();
+    if (!hdrs) return alert("Sem credenciais do Supabase para atualizar.");
+    const id = document.getElementById("editViagemId").value;
+    const payload = {
+      destino: document.getElementById("editDestino").value.trim(),
+      km_saida: document.getElementById("editKmSaida").value === "" ? null : Number(document.getElementById("editKmSaida").value),
+      km_retorno: document.getElementById("editKmRetorno").value === "" ? null : Number(document.getElementById("editKmRetorno").value),
+      status: document.getElementById("editStatus").value
+    };
+    const res = await fetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: hdrs,
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const errTxt = await res.text().catch(() => "");
+      return alert(`Erro ao editar viagem (${res.status}): ${errTxt}`);
+    }
+    closeEditModal();
+    nameMapCache = null;
+    await loadTripsMeta();
+    location.reload();
+  });
+
+  const enhanceHistoryTable = async () => {
+    hideAuthInputs();
+    const tables = Array.from(document.querySelectorAll("table"));
+    const histTable = tables.find((t) => /motorista/i.test(t.textContent || "") && /status/i.test(t.textContent || ""));
+    if (!histTable) return;
+
+    const theadRow = histTable.querySelector("thead tr");
+    const ths = Array.from(theadRow?.querySelectorAll("th") || []);
+    const motIdx = ths.findIndex((th) => /motorista/i.test(th.textContent || ""));
+
+    if (theadRow && !theadRow.querySelector("th[data-acoes-col]")) {
+      const th = document.createElement("th");
+      th.dataset.acoesCol = "1";
+      th.textContent = "Ações";
+      theadRow.appendChild(th);
+    }
+
+    const names = await loadNames();
+    await loadTripsMeta();
+
+    const tripIds = [...tripsCache.keys()];
+    for (const [idxRow, tr] of Array.from(histTable.querySelectorAll("tbody tr")).entries()) {
+      if (motIdx >= 0 && tr.children[motIdx]) {
+        const td = tr.children[motIdx];
+        const rawTxt = (td.textContent || "").trim();
+        const low = rawTxt.toLowerCase();
+        if (names.has(low)) {
+          td.textContent = names.get(low);
+        } else if (uuidRe.test(low)) {
+          const trip = tripsCache.get(tripIds[idxRow]);
+          const resolved = (trip && (names.get(String(trip.motorista_id || "").toLowerCase()) || names.get(String(trip.condutor_id || "").toLowerCase()))) || rawTxt;
+          td.textContent = resolved;
+        }
+      }
+
+      if (!tr.querySelector("td[data-acoes-cell]")) {
+        const tdAct = document.createElement("td");
+        tdAct.dataset.acoesCell = "1";
+        const tripId = tripIds[idxRow];
+
+        const btnEdit = document.createElement("button");
+        btnEdit.type = "button";
+        btnEdit.className = "crud-btn";
+        btnEdit.textContent = "Editar";
+        btnEdit.disabled = !tripId;
+        btnEdit.addEventListener("click", () => openEditModal(tripsCache.get(tripId)));
+
+        const btnDel = document.createElement("button");
+        btnDel.type = "button";
+        btnDel.className = "crud-btn danger";
+        btnDel.textContent = "Excluir";
+        btnDel.disabled = !tripId;
+        btnDel.addEventListener("click", async () => {
+          if (!confirm("Deseja realmente excluir este percurso?")) return;
+          const hdrs = getApiHeaders();
+          if (!hdrs) return alert("Sem credenciais do Supabase para excluir.");
+          const res = await fetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(tripId)}`, {
+            method: "DELETE",
+            headers: hdrs
+          });
+          if (!res.ok) {
+            const errTxt = await res.text().catch(() => "");
+            return alert(`Erro ao excluir viagem (${res.status}): ${errTxt}`);
+          }
+          location.reload();
+        });
+
+        tdAct.append(btnEdit, btnDel);
+        tr.appendChild(tdAct);
+      }
+    }
+  };
+
+  let timer = null;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(enhanceHistoryTable, 200);
+  };
+
+  document.addEventListener("DOMContentLoaded", schedule);
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<!-- /guard-ui-auth-historico-crud -->
 </body>
 
 </html>
