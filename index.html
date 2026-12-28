@@ -3649,6 +3649,34 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     backdrop.style.display = "flex";
   };
 
+  
+  const cleanupDuplicateActions = () => {
+    for (const table of document.querySelectorAll("table")) {
+      const theadRow = table.querySelector("thead tr");
+      if (!theadRow) continue;
+      const ths = Array.from(theadRow.children);
+      let acoesIdx = ths.findIndex((th) => /^a[çc][õo]es$/i.test((th.textContent || "").trim()));
+      if (acoesIdx === -1) continue;
+
+      // Remove cabeçalhos vazios ou duplicados após AÇÕES
+      ths.slice(acoesIdx + 1).forEach((th) => {
+        if (!(th.textContent || "").trim() || /^a[çc][õo]es$/i.test((th.textContent || "").trim())) {
+          th.remove();
+        }
+      });
+
+      // Mantém apenas uma célula de botões por linha
+      for (const tr of table.querySelectorAll("tbody tr")) {
+        const actionTds = Array.from(tr.children).filter(
+          (td) => td.querySelector("button.crud-btn") || td.hasAttribute("data-acoes-cell")
+        );
+        if (actionTds.length > 1) {
+          actionTds.slice(1).forEach((td) => td.remove());
+        }
+      }
+    }
+  };
+
   const renderRows = (trips) => {
     const card = findHistoryCard();
     if (!card || !Array.isArray(trips) || !trips.length) return;
@@ -3726,6 +3754,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       tdAct.append(btnEdit, btnDel);
       tbody.appendChild(tr);
     }
+    cleanupDuplicateActions();
   };
 
   // Intercepta submit do modal de edição de forma definitiva
@@ -3766,7 +3795,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   const hydrateMetaAndRender = async (tripsFromFetch) => {
     await loadQrMap();
     const h = getHeaders();
-    if (h && Date.now() > auxBlockedUntil) {
+    if (h && h.apikey && h.apikey.length > 20 && Date.now() > auxBlockedUntil) {
       try {
         const [vRes, mRes, pRes] = await Promise.all([
           origFetch(`${BASE_URL}/rest/v1/veiculos?select=id,codigo_qr,placa`, { headers: h }),
@@ -3814,7 +3843,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   };
 
   document.addEventListener("DOMContentLoaded", () => setTimeout(() => hydrateMetaAndRender(null), 600));
-  window.addEventListener("load", () => setTimeout(() => hydrateMetaAndRender(null), 1200));
+  window.addEventListener("load", () => { setTimeout(() => hydrateMetaAndRender(null), 1200); setTimeout(cleanupDuplicateActions, 2000); });
 })();
 </script>
 <!-- /guard-historico-auto-render -->
