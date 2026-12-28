@@ -4711,13 +4711,13 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 <!-- guard-patch-uuid-fix -->
 <script>
 (() => {
-  if (window.__patchUuidFix) return;
-  window.__patchUuidFix = true;
+  if (window.__patchUuidFixV2) return;
+  window.__patchUuidFixV2 = true;
 
   const PROJECT_REF = "aigtimkrxaguyvdegxnj";
   const BASE_REST = `https://${PROJECT_REF}.supabase.co/rest/v1`;
   const STORAGE_KEY = "db_vg_v5";
-  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   const loadTrips = () => {
     try {
@@ -4737,59 +4737,190 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
     if (urlStr.startsWith(`${BASE_REST}/viagens`) && method === "PATCH") {
       const match = urlStr.match(/[?&]id=eq\.([^&]+)/);
-      const rawId = match ? decodeURIComponent(match[1]) : "";
+      const rawId = match ? decodeURIComponent(match[1]).trim() : "";
 
       if (rawId && !UUID_RE.test(rawId)) {
-        let bodyObj = {};
+        const headers = new Headers((init && init.headers) || (input && input.headers) || {});
+        const probeHeaders = new Headers();
+        ["apikey", "authorization", "accept"].forEach((k) => {
+          const val = headers.get(k);
+          if (val) probeHeaders.set(k, val);
+        });
+
+        // Mapeia placa <-> id/codigo usando db_v_v5 e /veiculos?select=*
+        const matchKeys = new Set([rawId.toUpperCase()]);
+        const addVehicleKeys = (v) => {
+          if (!v || typeof v !== "object") return;
+          const vals = [v.id, v.codigo, v.codigo_qr, v.placa, v.nome]
+            .filter((x) => x !== null && x !== undefined && String(x).trim() !== "")
+            .map((x) => String(x).trim().toUpperCase());
+          if (vals.some((x) => matchKeys.has(x))) {
+            vals.forEach((x) => matchKeys.add(x));
+          }
+        };
+
         try {
-          bodyObj = typeof init.body === "string" ? JSON.parse(init.body) : (init.body || {});
+          const localVehicles = JSON.parse(localStorage.getItem("db_v_v5") || "[]");
+          if (Array.isArray(localVehicles)) localVehicles.forEach(addVehicleKeys);
         } catch (_) {}
 
-        // Tenta localizar o UUID real no Supabase para o veículo em aberto
-        const headers = new Headers((init && init.headers) || (input && input.headers) || {});
-        let realUuid = "";
         try {
-          const q = `${BASE_REST}/viagens?select=id,veiculo_placa,veiculo_id,status&order=created_at.desc&limit=25`;
-          const probe = await origFetch(q, { method: "GET", headers });
-          if (probe.ok) {
-            const rows = await probe.json();
-            const found = (rows || []).find(
-              (r) => (r.veiculo_placa === rawId || r.veiculo_id === rawId) && r.status !== "concluida"
-            ) || (rows || []).find((r) => r.veiculo_placa === rawId || r.veiculo_id === rawId);
-            if (found && UUID_RE.test(String(found.id || ""))) realUuid = String(found.id);
+          const vRes = await origFetch(`${BASE_REST}/veiculos?select=*`, { method: "GET", headers: probeHeaders });
+          if (vRes.ok) {
+            const vRows = await vRes.json();
+            if (Array.isArray(vRows)) vRows.forEach(addVehicleKeys);
           }
         } catch (_) {}
 
+        let realUuid = "";
+        try {
+          const probe = await origFetch(`${BASE_REST}/viagens?select=*&limit=100`, {
+            method: "GET",
+            headers: probeHeaders
+          });
+          if (probe.ok) {
+            const rows = await probe.json();
+            const rowMatches = (r) => {
+              const fields = [
+                r.veiculo_id,
+                r.veiculo_placa,
+                r.placa,
+                r.veiculo,
+                r.codigo_veiculo,
+                r.veiculo_codigo,
+                r.id
+              ];
+              return fields.some((f) => f != null && matchKeys.has(String(f).trim().toUpperCase()));
+            };
+            const isOpen = (r) => {
+              const st = String(r.status || "").trim().toLowerCase();
+              const closed = /conclu[íi]d|finalizad|encerrad/.test(st);
+              const hasArrival = Boolean(r.chegada_em || r.retorno_em || r.data_chegada || r.hora_chegada);
+              return !closed && !hasArrival;
+            };
+            const rowTime = (r) => String(r.criado_em || r.saida_em || r.data_saida || r.created_at || "");
+
+            const matched = (Array.isArray(rows) ? rows : [])
+              .filter(rowMatches)
+              .sort((a, b) => rowTime(b).localeCompare(rowTime(a)));
+
+            const target = matched.find(isOpen) || matched[0];
+            if (target && UUID_RE.test(String(target.id || ""))) {
+              realUuid = String(target.id);
+            } else {
+              console.warn("[guard-patch-uuid-fix] Nenhum UUID compativel encontrado para:", rawId, "chaves:", Array.from(matchKeys), "linhas:", matched);
+            }
+          } else {
+            const errTxt = await probe.text();
+            console.warn("[guard-patch-uuid-fix] Sonda GET /viagens?select=* falhou:", probe.status, errTxt);
+          }
+        } catch (err) {
+          console.warn("[guard-patch-uuid-fix] Erro na sonda de viagens:", err);
+        }
+
         if (realUuid) {
-          const nextUrl = urlStr.replace(/([?&]id=eq\.)[^&]+/, `$1${encodeURIComponent(realUuid)}`);
+          const nextUrl = urlStr.replace(/([?&]id=eq\.)[^&]+/, "$1" + encodeURIComponent(realUuid));
           return origFetch(nextUrl, Object.assign({}, init, { headers }));
         }
 
-        // Fallback local para não quebrar a conclusão quando só há registro local/código
-        const trips = loadTrips();
-        let changed = false;
-        for (const t of trips) {
-          const matchTrip =
-            String(t.id) === rawId ||
-            t.veiculo_placa === rawId ||
-            t.veiculo_id === rawId;
-          if (matchTrip && t.status !== "concluida") {
-            Object.assign(t, bodyObj, { status: "concluida" });
-            changed = true;
-            break;
+        // So usa fallback local se o proprio registro for local-
+        if (rawId.startsWith("local-")) {
+          let bodyObj = {};
+          try {
+            bodyObj = typeof init.body === "string" ? JSON.parse(init.body) : (init.body || {});
+          } catch (_) {}
+          const trips = loadTrips();
+          let updated = [];
+          for (const t of trips) {
+            if (String(t.id) === rawId) {
+              Object.assign(t, bodyObj, { status: "concluida" });
+              updated = [t];
+              break;
+            }
           }
+          if (updated.length) saveTrips(trips);
+          return new Response(JSON.stringify(updated), {
+            status: 200,
+            headers: { "Content-Type": "application/json" }
+          });
         }
-        if (changed) saveTrips(trips);
-
-        return new Response(JSON.stringify(trips.filter((t) => t.status === "concluida").slice(0, 1)), {
-          status: 200,
-          headers: { "Content-Type": "application/json" }
-        });
       }
     }
 
     return origFetch(input, init);
   };
+
+  // Remove cabecalho/tabela duplicado sem coluna ACOES dentro de Historico de Percursos
+  const cleanDuplicateHistoryTables = () => {
+    const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,div,span"))
+      .filter((el) => el.children.length === 0 && /hist[óo]rico de percursos/i.test(el.textContent || ""));
+
+    for (const h of headings) {
+      let card = h.parentElement;
+      while (card && card !== document.body) {
+        if ((card.textContent || "").includes("Registrar Saída")) { card = null; break; }
+        if (card.querySelectorAll("table").length >= 1) break;
+        card = card.parentElement;
+      }
+      if (!card) continue;
+
+      const tables = Array.from(card.querySelectorAll("table"));
+      if (tables.length >= 2) {
+        const withActions = tables.filter((t) =>
+          /a[çc][õo]es/i.test(t.querySelector("thead")?.textContent || t.rows[0]?.textContent || "")
+        );
+        if (withActions.length > 0) {
+          tables.forEach((t) => {
+            if (t !== withActions[0] && t.style.display !== "none") {
+              t.style.setProperty("display", "none", "important");
+            }
+          });
+          if (withActions[0].style.display === "none") {
+            withActions[0].style.removeProperty("display");
+          }
+        }
+      } else if (tables.length === 1) {
+        const t = tables[0];
+        const theads = Array.from(t.querySelectorAll("thead"));
+        if (theads.length >= 2) {
+          const actHead = theads.find((th) => /a[çc][õo]es/i.test(th.textContent || ""));
+          if (actHead) {
+            theads.forEach((th) => {
+              if (th !== actHead && th.style.display !== "none") {
+                th.style.setProperty("display", "none", "important");
+              }
+            });
+          }
+        }
+        const tbodies = Array.from(t.querySelectorAll("tbody"));
+        if (tbodies.length >= 2) {
+          const actBody = tbodies.find((tb) => tb.querySelector("button"));
+          if (actBody) {
+            tbodies.forEach((tb) => {
+              if (tb !== actBody && tb.style.display !== "none") {
+                tb.style.setProperty("display", "none", "important");
+              }
+            });
+          }
+        }
+      }
+    }
+  };
+
+  let timer = null;
+  const scheduleClean = () => {
+    clearTimeout(timer);
+    timer = setTimeout(cleanDuplicateHistoryTables, 60);
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    scheduleClean();
+    if (document.body) {
+      new MutationObserver(scheduleClean).observe(document.body, { childList: true, subtree: true });
+    }
+  });
+  setTimeout(scheduleClean, 500);
+  setTimeout(scheduleClean, 1500);
 })();
 </script>
 <!-- /guard-patch-uuid-fix -->
