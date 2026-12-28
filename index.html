@@ -1161,7 +1161,7 @@
         if (state.isAdmin && user) {
           const { data: perfil } = await supabase
             .from("perfis")
-            .select("nome, role, ativo")
+            .select("nome_completo, role, ativo")
             .eq("id", user.id)
             .maybeSingle();
           if (perfil && perfil.ativo !== false) {
