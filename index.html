@@ -3510,6 +3510,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       token = p?.access_token || p?.currentSession?.access_token || "";
       if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
     } catch (_) {}
+    if (!apikey && capturedHeaders) return { ...capturedHeaders, 'Content-Type': 'application/json', Prefer: 'return=representation' };
     if (!apikey) return null;
     return {
       apikey,
@@ -3521,7 +3522,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   const findHistoryCard = () => {
     const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,strong,div"));
-    const h = headings.find((el) => /hist[óo]rico de percursos/i.test((el.textContent || "").trim()) && el.children.length === 0);
+    const h = headings.find((el) => /hist[óo]rico de percursos/i.test((el.textContent || "").trim()) && (el.textContent || "").length < 120);
     return h ? (h.closest("section,article,.card,.panel") || h.parentElement) : null;
   };
 
@@ -3668,7 +3669,17 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   };
 
   const origFetch = window.fetch.bind(window);
+  let capturedHeaders = null;
+  const captureFromInit = (input, init) => {
+    try {
+      const h = new Headers((init && init.headers) || (input && input.headers) || {});
+      const ak = h.get("apikey");
+      const au = h.get("Authorization");
+      if (ak) capturedHeaders = { apikey: ak, Authorization: au || `Bearer ${ak}` };
+    } catch (_) {}
+  };
   window.fetch = async (input, init = {}) => {
+    captureFromInit(input, init);
     const res = await origFetch(input, init);
     try {
       const url = typeof input === "string" ? input : input?.url || "";
