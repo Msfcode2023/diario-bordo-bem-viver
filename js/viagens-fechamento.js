@@ -25,7 +25,7 @@ export async function listarViagens(supabase, veiculos = []) {
     const veic = mapaVeiculos.get(String(v.veiculo_id));
     return {
       ...v,
-      veiculo_label: veic ? `${veic.codigo} — ${veic.placa}` : (v.veiculo_label || v.veiculo_id || "—")
+      veiculo_label: veic ? `${[v.codigo, v.placa, v.modelo].filter(Boolean).join(" · ") || "Veículo"}` : (v.veiculo_label || v.veiculo_id || "—")
     };
   });
 }

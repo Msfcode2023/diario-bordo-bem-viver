@@ -1236,7 +1236,7 @@
 
       $("#abastVeiculo").innerHTML = ativos
 
-        .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
+        .map((v) => `<option value="${v.id}">${[v.codigo, v.placa, v.modelo].filter(Boolean).join(" · ") || "Veículo"}</option>`)
 
         .join("");
 
@@ -1833,7 +1833,7 @@ function preencherSelectViagens() {
 
   select.innerHTML = ativos
 
-    .map((v) => `<option value="${v.id}">${v.codigo} — ${v.placa}</option>`)
+    .map((v) => `<option value="${v.id}">${[v.codigo, v.placa, v.modelo].filter(Boolean).join(" · ") || "Veículo"}</option>`)
 
     .join("");
 
