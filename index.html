@@ -4204,6 +4204,137 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-patch-delete-headers -->
+<!-- guard-admin-123123 -->
+<script>
+(() => {
+  if (window.__admin123123Installed) return;
+  window.__admin123123Installed = true;
+
+  const ADMIN_USER = "admin";
+  const ADMIN_PASS = "123123";
+  const SESSION_KEY = "fleetpulse_admin_session_v1";
+
+  const isAdminLogged = () => {
+    try {
+      return localStorage.getItem(SESSION_KEY) === "1" || localStorage.getItem("fleetpulse_admin") === "1";
+    } catch (_) {
+      return false;
+    }
+  };
+
+  const setAdminLogged = (active) => {
+    try {
+      if (active) {
+        localStorage.setItem(SESSION_KEY, "1");
+        localStorage.setItem("fleetpulse_admin", "1");
+        localStorage.setItem("fleetpulse_role", "admin");
+      } else {
+        localStorage.removeItem(SESSION_KEY);
+        localStorage.removeItem("fleetpulse_admin");
+        localStorage.removeItem("fleetpulse_role");
+      }
+    } catch (_) {}
+    window.__FLEET_IS_ADMIN__ = !!active;
+    updateHeaderBadge();
+  };
+
+  const updateHeaderBadge = () => {
+    const logged = isAdminLogged();
+    document.querySelectorAll("button, a, span").forEach((el) => {
+      const txt = (el.textContent || "").trim();
+      if (/^modo consulta/i.test(txt) && logged) {
+        el.textContent = "Admin: admin";
+      }
+      if (/^entrar \(admin\)$/i.test(txt) && logged) {
+        el.textContent = "Sair";
+      }
+    });
+    document.querySelectorAll(".crud-btn, [data-admin-only], .admin-only").forEach((el) => {
+      el.style.display = "";
+      el.removeAttribute("disabled");
+    });
+  };
+
+  const ensureLoginFields = (modalRoot) => {
+    if (!modalRoot || modalRoot.dataset.adminFormReady === "1") return;
+    const titleEl = Array.from(modalRoot.querySelectorAll("h1,h2,h3,h4,div,span"))
+      .find((el) => /login administrativo/i.test((el.textContent || "").trim()) && (el.textContent || "").length < 60);
+    const container = (titleEl && (titleEl.closest("form, .modal, .dialog, .card") || titleEl.parentElement)) || modalRoot;
+
+    if (container.querySelector("input[data-admin-login-user]")) {
+      modalRoot.dataset.adminFormReady = "1";
+      return;
+    }
+
+    const form = document.createElement("form");
+    form.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:12px;min-width:280px;";
+    form.innerHTML = `
+      <input data-admin-login-user type="text" autocomplete="username" placeholder="Usuário (admin)" value="admin"
+        style="padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+      <input data-admin-login-pass type="password" autocomplete="current-password" placeholder="Senha"
+        style="padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
+      <div data-admin-login-err style="color:#f87171;font-size:12px;min-height:16px;"></div>
+      <button type="submit"
+        style="padding:10px 14px;border-radius:8px;border:0;background:#06b6d4;color:#06202a;font-weight:700;cursor:pointer;">
+        Entrar
+      </button>
+    `;
+
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const u = (form.querySelector("[data-admin-login-user]").value || "").trim();
+      const p = (form.querySelector("[data-admin-login-pass]").value || "").trim();
+      const err = form.querySelector("[data-admin-login-err]");
+      if (u === ADMIN_USER && p === ADMIN_PASS) {
+        setAdminLogged(true);
+        if (err) err.textContent = "";
+        const backdrop = modalRoot.closest("[id*='modal'], [class*='backdrop'], [class*='modal']") || modalRoot;
+        if (backdrop && backdrop !== document.body) backdrop.style.display = "none";
+      } else if (err) {
+        err.textContent = "Usuário ou senha inválidos.";
+      }
+    });
+
+    if (titleEl && titleEl.parentElement) {
+      titleEl.parentElement.appendChild(form);
+    } else {
+      container.appendChild(form);
+    }
+    modalRoot.dataset.adminFormReady = "1";
+  };
+
+  const scanModals = () => {
+    const nodes = Array.from(document.querySelectorAll("div, section, dialog"));
+    for (const el of nodes) {
+      const t = (el.textContent || "");
+      if (t.includes("Login Administrativo") && t.length < 400 && el.offsetParent !== null) {
+        ensureLoginFields(el);
+      }
+    }
+    updateHeaderBadge();
+  };
+
+  document.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("button, a");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim().toLowerCase();
+    if (label === "sair" && isAdminLogged()) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      setAdminLogged(false);
+    }
+    setTimeout(scanModals, 60);
+  }, true);
+
+  window.__FLEET_IS_ADMIN__ = isAdminLogged();
+  const obs = new MutationObserver(scanModals);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("DOMContentLoaded", scanModals);
+  setTimeout(scanModals, 400);
+})();
+</script>
+<!-- /guard-admin-123123 -->
 </body>
 
 </html>
