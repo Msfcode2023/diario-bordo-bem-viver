@@ -5135,6 +5135,127 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       go();
     }
   <\/script>
+<!-- guard-brasilia-datetime-lock -->
+<script>
+(() => {
+  if (window.__brasiliaDateLock) return;
+  window.__brasiliaDateLock = true;
+
+  const TZ = "America/Sao_Paulo";
+
+  const getBrtParts = (date = new Date()) => {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: TZ,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    }).formatToParts(date);
+    const map = {};
+    for (const pt of parts) {
+      if (pt.type !== "literal") map[pt.type] = pt.value;
+    }
+    return map;
+  };
+
+  const getBrtInputValue = (date = new Date()) => {
+    const m = getBrtParts(date);
+    return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}`;
+  };
+
+  const getBrtIsoOffset = (date = new Date()) => {
+    const m = getBrtParts(date);
+    return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}-03:00`;
+  };
+
+  const findDateTimeInputs = () => {
+    const inputs = Array.from(document.querySelectorAll('input[type="datetime-local"]'));
+    return inputs.filter((inp) => {
+      const ctx = (
+        (inp.id || "") + " " +
+        (inp.name || "") + " " +
+        (inp.closest("form,section,div")?.textContent || "")
+      ).toLowerCase();
+      return /sa[íi]da|chegada|retorno|percurso|viagem/.test(ctx);
+    });
+  };
+
+  const lockInputs = (forceValue = false) => {
+    const nowInputVal = getBrtInputValue();
+    for (const inp of findDateTimeInputs()) {
+      const isArrival = /chegada|retorno/.test(((inp.id || "") + " " + (inp.name || "")).toLowerCase());
+      if (forceValue || !inp.dataset.brtLocked || (isArrival && !inp.value)) {
+        inp.value = nowInputVal;
+      }
+      inp.readOnly = true;
+      inp.setAttribute("aria-readonly", "true");
+      inp.dataset.brtLocked = "1";
+      inp.style.pointerEvents = "none";
+      inp.style.opacity = "0.92";
+      inp.title = "Preenchido e travado automaticamente no horário de Brasília (BRT)";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+    const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+
+    if (urlStr.includes("/rest/v1/viagens") && (method === "POST" || method === "PATCH") && init && typeof init.body === "string") {
+      try {
+        const parsed = JSON.parse(init.body);
+        const applyBrt = (obj) => {
+          if (!obj || typeof obj !== "object") return;
+          const nowIso = getBrtIsoOffset();
+          if (method === "POST" && "saida_em" in obj) obj.saida_em = nowIso;
+          if (method === "PATCH") {
+            if ("retorno_em" in obj || "status" in obj) obj.retorno_em = nowIso;
+            if ("chegada_em" in obj) delete obj.chegada_em;
+          }
+        };
+        if (Array.isArray(parsed)) parsed.forEach(applyBrt);
+        else applyBrt(parsed);
+        init = Object.assign({}, init, { body: JSON.stringify(parsed) });
+      } catch (_) {}
+    }
+
+    return origFetch(input, init);
+  };
+
+  const start = () => {
+    lockInputs(true);
+    setInterval(() => {
+      const active = document.activeElement;
+      const inputs = findDateTimeInputs();
+      // Atualiza saída enquanto o formulário estiver vazio/ocioso e mantém chegada sincronizada
+      for (const inp of inputs) {
+        if (active === inp) continue;
+        const isArrival = /chegada|retorno/.test(((inp.id || "") + " " + (inp.name || "")).toLowerCase());
+        if (!inp.value || isArrival) {
+          inp.value = getBrtInputValue();
+        }
+        inp.readOnly = true;
+        inp.style.pointerEvents = "none";
+      }
+    }, 15000);
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    start();
+    if (document.body) {
+      new MutationObserver(() => lockInputs(false)).observe(document.body, { childList: true, subtree: true });
+    }
+  });
+  setTimeout(start, 400);
+  setTimeout(start, 1500);
+})();
+</script>
+<!-- /guard-brasilia-datetime-lock -->
 </body>
 </html>`;
 
