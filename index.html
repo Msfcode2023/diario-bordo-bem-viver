@@ -3401,7 +3401,11 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   };
 
   const getApiHeaders = () => {
-    let apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || "";
+    let apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || localStorage.getItem("sb_publishable_key") || "";
+    if (!apikey) {
+      const pubKey = Object.keys(localStorage).find((k) => k.startsWith("sb_publishable_"));
+      if (pubKey) apikey = localStorage.getItem(pubKey) || "";
+    }
     let token = "";
     try {
       const k = Object.keys(localStorage).find((key) => /^sb-.*-auth-token$/.test(key));
@@ -3531,7 +3535,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
           td.textContent = names.get(low);
         } else if (uuidRe.test(low)) {
           const trip = tripsCache.get(tripIds[idxRow]);
-          const resolved = (trip && (names.get(String(trip.motorista_id || "").toLowerCase()) || names.get(String(trip.condutor_id || "").toLowerCase()))) || rawTxt;
+          const resolved = (trip && (names.get(String(trip.motorista_id || "").toLowerCase()) || (trip.motorista_id ? null : names.get(String(trip.condutor_id || "").toLowerCase())))) || rawTxt;
           td.textContent = resolved;
         }
       }
@@ -3545,14 +3549,14 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         btnEdit.type = "button";
         btnEdit.className = "crud-btn";
         btnEdit.textContent = "Editar";
-        btnEdit.disabled = !tripId;
+        btnEdit.disabled = false;
         btnEdit.addEventListener("click", () => openEditModal(tripsCache.get(tripId)));
 
         const btnDel = document.createElement("button");
         btnDel.type = "button";
         btnDel.className = "crud-btn danger";
         btnDel.textContent = "Excluir";
-        btnDel.disabled = !tripId;
+        btnDel.disabled = false;
         btnDel.addEventListener("click", async () => {
           if (!confirm("Deseja realmente excluir este percurso?")) return;
           const hdrs = getApiHeaders();
