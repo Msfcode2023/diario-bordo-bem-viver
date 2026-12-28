@@ -954,6 +954,8 @@
     <!-- OUTRAS ABAS (PLACEHOLDER INTEGRADO) -->
 
     <section id="tab-pulse" class="tab-panel hidden">
+  <div id="pulseDashboardRoot" style="margin-top:12px;"></div>
+
 
       <div class="card"><h2>Pulse</h2><p id="pulseResumo">Carregando indicadores...</p></div>
 
@@ -963,7 +965,25 @@
 
       <div class="card"><h2>Oficina</h2><p>Use a aba Frota para dar baixa em veículos inativos ou sinistrados.</p></div>
 
-    </section>
+    
+  <div class="card" id="cardOficinaSuite" style="margin-top:14px;">
+    <h3>Registrar Manutenção / OS</h3>
+    <form id="formOficinaOS" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:10px;">
+      <select id="osVeiculo" required></select>
+      <select id="osTipo">
+        <option value="Preventiva">Preventiva</option>
+        <option value="Corretiva">Corretiva</option>
+        <option value="Pneus / Alinhamento">Pneus / Alinhamento</option>
+        <option value="Elétrica">Elétrica</option>
+      </select>
+      <input id="osData" type="date" required />
+      <input id="osCusto" type="number" step="0.01" min="0" placeholder="Custo (R$)" required />
+      <input id="osDescricao" type="text" placeholder="Serviço / peça / observação" required />
+      <button type="submit" class="accent">Salvar OS</button>
+    </form>
+    <div id="listaOficinaOS" style="margin-top:14px;overflow-x:auto;font-size:13px;"></div>
+  </div>
+</section>
 
     <section id="tab-fluxo" class="tab-panel hidden">
 
@@ -2629,6 +2649,240 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       document.addEventListener("DOMContentLoaded", buildPulseDashboard);
     } else {
       buildPulseDashboard();
+    }
+  })();
+</script>
+
+<script id="fleet-resilient-suite">
+  (() => {
+    const FROTA_FALLBACK = [
+      { id: "BVV-1A01", codigo: "BVV-1A01", placa: "BVV-1A01", modelo: "Hatch Compacto", status: "ativo" },
+      { id: "BVV-1A02", codigo: "BVV-1A02", placa: "BVV-1A02", modelo: "Hatch Compacto", status: "ativo" },
+      { id: "BVV-1A03", codigo: "BVV-1A03", placa: "BVV-1A03", modelo: "Cabine Dupla", status: "ativo" },
+      { id: "BVV-1A04", codigo: "BVV-1A04", placa: "BVV-1A04", modelo: "Furgão Assist.", status: "ativo" }
+    ];
+    const OS_KEY = "bem_viver_oficina_os_v1";
+    const PALETTE = ["#38bdf8", "#22c55e", "#f59e0b", "#a855f7"];
+
+    const getVeiculos = () => {
+      const arr = window.__FLEET_VEICULOS__;
+      return (Array.isArray(arr) && arr.length) ? arr : FROTA_FALLBACK;
+    };
+
+    const getOS = () => {
+      try { return JSON.parse(localStorage.getItem(OS_KEY) || "[]"); } catch (_) { return []; }
+    };
+    const setOS = (list) => {
+      try { localStorage.setItem(OS_KEY, JSON.stringify(list)); } catch (_) {}
+    };
+
+    const labelVeic = (v) => [v.codigo, v.placa, v.modelo].filter(Boolean).join(" · ") || v.id;
+
+    function destravarInputs() {
+      document.querySelectorAll("form input, form select, form textarea, form button[type='submit']").forEach((el) => {
+        if (!el.closest("[data-readonly-lock]")) el.disabled = false;
+      });
+    }
+
+    function popularSelects() {
+      const veiculos = getVeiculos().filter(v => v.status !== "baixado");
+      const opts = '<option value="">Selecione o veículo</option>' +
+        veiculos.map(v => `<option value="${v.id}">${labelVeic(v)}</option>`).join("");
+
+      ["#vgVeiculoSaida", "#osVeiculo"].forEach((sel) => {
+        const el = document.querySelector(sel);
+        if (el && el.options.length <= 1) {
+          const cur = el.value;
+          el.innerHTML = opts;
+          if (cur) el.value = cur;
+        }
+      });
+
+      // Corrige selects de Combustivel se vierem com undefined
+      document.querySelectorAll("select").forEach((sel) => {
+        if (sel.id === "vgVeiculoSaida" || sel.id === "osVeiculo") return;
+        const hasUndef = [...sel.options].some(o => /undefined/i.test(o.textContent || ""));
+        if (hasUndef || sel.options.length === 0) {
+          const cur = sel.value;
+          sel.innerHTML = opts;
+          if (cur) sel.value = cur;
+        }
+      });
+    }
+
+    function svgPie(items) {
+      const vals = items.map(x => Math.max(0, Number(x.value) || 0));
+      const sum = vals.reduce((a, b) => a + b, 0);
+      const safe = sum > 0 ? vals : [1, 1, 1, 1];
+      const total = safe.reduce((a, b) => a + b, 0);
+      const cx = 105, cy = 105, r = 72, ir = 38;
+      let a = -Math.PI / 2;
+      const segs = items.map((it, i) => {
+        const sw = (safe[i] / total) * Math.PI * 2;
+        const x1 = cx + r * Math.cos(a), y1 = cy + r * Math.sin(a);
+        const x2 = cx + r * Math.cos(a + sw), y2 = cy + r * Math.sin(a + sw);
+        const ix1 = cx + ir * Math.cos(a + sw), iy1 = cy + ir * Math.sin(a + sw);
+        const ix2 = cx + ir * Math.cos(a), iy2 = cy + ir * Math.sin(a);
+        const lg = sw > Math.PI ? 1 : 0;
+        const col = PALETTE[i % PALETTE.length];
+        a += sw;
+        return `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${r} ${r} 0 ${lg} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${ix1.toFixed(1)} ${iy1.toFixed(1)} A ${ir} ${ir} 0 ${lg} 0 ${ix2.toFixed(1)} ${iy2.toFixed(1)} Z" fill="${col}"><title>${it.label}: ${vals[i]}</title></path>`;
+      }).join("");
+      const leg = items.map((it, i) => `<span style="margin-right:10px;font-size:12px;color:#cbd5e1;"><i style="display:inline-block;width:9px;height:9px;background:${PALETTE[i%4]};border-radius:2px;margin-right:4px;"></i>${it.label}: ${vals[i]}</span>`).join("");
+      return `<svg viewBox="0 0 210 210" style="width:100%;height:190px;">${segs}<text x="${cx}" y="${cy+5}" text-anchor="middle" fill="#f8fafc" font-size="13" font-weight="700">${sum.toFixed(0)}</text></svg><div style="display:flex;flex-wrap:wrap;gap:4px;">${leg}</div>`;
+    }
+
+    function svgCol(items) {
+      const maxV = Math.max(1, ...items.map(x => Number(x.value) || 0));
+      const w = 420, h = 195, base = 162;
+      const step = (w - 40) / Math.max(1, items.length);
+      const bars = items.map((it, i) => {
+        const v = Number(it.value) || 0;
+        const bh = (v / maxV) * 125;
+        const x = 24 + i * step;
+        const y = base - bh;
+        return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.min(48, step-14).toFixed(1)}" height="${bh.toFixed(1)}" rx="4" fill="${PALETTE[i%4]}"><title>${it.label}: ${v}</title></rect><text x="${(x + Math.min(48, step-14)/2).toFixed(1)}" y="${base+16}" text-anchor="middle" fill="#94a3b8" font-size="10">${it.label}</text><text x="${(x + Math.min(48, step-14)/2).toFixed(1)}" y="${Math.max(12, y-4).toFixed(1)}" text-anchor="middle" fill="#e2e8f0" font-size="10">${v.toFixed(0)}</text>`;
+      }).join("");
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:195px;"><line x1="16" y1="${base}" x2="${w-10}" y2="${base}" stroke="#334155"/>${bars}</svg>`;
+    }
+
+    function svgBar(items) {
+      const maxV = Math.max(1, ...items.map(x => Number(x.value) || 0));
+      const w = 420, h = Math.max(150, items.length * 36 + 16);
+      const rows = items.map((it, i) => {
+        const v = Number(it.value) || 0;
+        const bw = Math.max(4, (v / maxV) * (w - 180));
+        const y = 12 + i * 36;
+        return `<text x="6" y="${y+15}" fill="#cbd5e1" font-size="11">${it.label}</text><rect x="112" y="${y+3}" width="${bw.toFixed(1)}" height="18" rx="4" fill="${PALETTE[(i+1)%4]}"><title>${it.label}: ${v}</title></rect><text x="${(120+bw).toFixed(1)}" y="${y+16}" fill="#f8fafc" font-size="11">${v.toFixed(1)}</text>`;
+      }).join("");
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:195px;">${rows}</svg>`;
+    }
+
+    function svgLine(pts) {
+      const list = pts.length ? pts : [
+        { label: "Seg", value: 0 }, { label: "Ter", value: 0 }, { label: "Qua", value: 0 }, { label: "Qui", value: 0 }, { label: "Sex", value: 0 }
+      ];
+      const maxV = Math.max(1, ...list.map(p => Number(p.value) || 0));
+      const w = 420, h = 195, px = 28, base = 162;
+      const step = list.length > 1 ? (w - px*2) / (list.length - 1) : 0;
+      const coords = list.map((p, i) => ({
+        x: px + i * step,
+        y: base - ((Number(p.value) || 0) / maxV) * 120,
+        label: p.label,
+        value: Number(p.value) || 0
+      }));
+      const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+      const dots = coords.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#38bdf8"><title>${c.label}: ${c.value}</title></circle><text x="${c.x.toFixed(1)}" y="${base+18}" text-anchor="middle" fill="#94a3b8" font-size="10">${c.label}</text>`).join("");
+      return `<svg viewBox="0 0 ${w} ${h}" style="width:100%;height:195px;"><line x1="${px}" y1="${base}" x2="${w-12}" y2="${base}" stroke="#334155"/><polyline fill="none" stroke="#38bdf8" stroke-width="2.5" points="${poly}"/>${dots}</svg>`;
+    }
+
+    function renderPulse4() {
+      const tabPulse = document.querySelector("#tab-pulse");
+      if (!tabPulse) return;
+      let root = tabPulse.querySelector("#pulseDashboardRoot");
+      if (!root) {
+        root = document.createElement("div");
+        root.id = "pulseDashboardRoot";
+        tabPulse.appendChild(root);
+      }
+      const veiculos = getVeiculos();
+      const viagens = Array.isArray(window.__FLEET_VIAGENS__) ? window.__FLEET_VIAGENS__ : [];
+      const abast = Array.isArray(window.__FLEET_ABAST__) ? window.__FLEET_ABAST__ : [];
+      const osList = getOS();
+
+      const custoComb = abast.reduce((s, a) => s + (Number(a.valor_total) || (Number(a.litros)||0)*(Number(a.valor_litro)||0)), 0);
+      const custoOS = osList.reduce((s, o) => s + (Number(o.custo) || 0), 0);
+      const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
+      const litMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
+      let totalKm = 0;
+
+      viagens.forEach(t => {
+        const km = (t.km_retorno != null && t.km_saida != null) ? Math.max(0, Number(t.km_retorno) - Number(t.km_saida)) : 0;
+        totalKm += km;
+        const v = veiculos.find(x => x.id === t.veiculo_id || x.codigo === t.veiculo_id);
+        const k = v?.codigo || t.veiculo_id;
+        if (k && kmMap[k] !== undefined) kmMap[k] += km;
+      });
+      abast.forEach(a => {
+        const l = Number(a.litros) || 0;
+        const v = veiculos.find(x => x.id === a.veiculo_id || x.codigo === a.veiculo_id);
+        const k = v?.codigo || a.veiculo_id;
+        if (k && litMap[k] !== undefined) litMap[k] += l;
+      });
+
+      const serie = [...viagens.map(t => ({
+        label: (t.saida_em || t.criado_em || "").slice(5, 10) || "Viagem",
+        value: (t.km_retorno != null && t.km_saida != null) ? Math.max(0, Number(t.km_retorno) - Number(t.km_saida)) : 0
+      }))].slice(-7);
+
+      root.innerHTML = `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px;">
+          <div class="card"><strong>Veículos ativos</strong><div style="font-size:20px;margin-top:4px;">${veiculos.filter(v=>v.status!=="baixado").length} / ${veiculos.length}</div></div>
+          <div class="card"><strong>KM percorrido</strong><div style="font-size:20px;margin-top:4px;">${totalKm.toFixed(1)} km</div></div>
+          <div class="card"><strong>Combustível</strong><div style="font-size:20px;margin-top:4px;">R$ ${custoComb.toFixed(2)}</div></div>
+          <div class="card"><strong>Oficina (OS)</strong><div style="font-size:20px;margin-top:4px;">R$ ${custoOS.toFixed(2)} (${osList.length})</div></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;">
+          <div class="card"><h4>Pizza — Custos & Operação</h4>${svgPie([
+            { label: "Combustível", value: custoComb },
+            { label: "Oficina", value: custoOS },
+            { label: "Viagens", value: viagens.length },
+            { label: "Frota", value: veiculos.length }
+          ])}</div>
+          <div class="card"><h4>Coluna — KM por Veículo</h4>${svgCol(veiculos.map(v => ({ label: v.codigo || v.placa, value: kmMap[v.codigo || v.id] || 0 })))}</div>
+          <div class="card"><h4>Barra — Litros por Veículo</h4>${svgBar(veiculos.map(v => ({ label: v.codigo || v.placa, value: litMap[v.codigo || v.id] || 0 })))}</div>
+          <div class="card"><h4>Linha — Evolução de Percursos</h4>${svgLine(serie)}</div>
+        </div>
+      `;
+    }
+
+    function renderOficina() {
+      const box = document.querySelector("#listaOficinaOS");
+      if (!box) return;
+      const list = getOS();
+      if (!list.length) {
+        box.innerHTML = '<div style="color:#94a3b8;">Nenhuma OS registrada ainda. Use o formulário acima para lançar.</div>';
+        return;
+      }
+      box.innerHTML = `<table style="width:100%;border-collapse:collapse;"><thead><tr style="text-align:left;border-bottom:1px solid #334155;color:#94a3b8;"><th style="padding:6px;">Data</th><th style="padding:6px;">Veículo</th><th style="padding:6px;">Tipo</th><th style="padding:6px;">Descrição</th><th style="padding:6px;">Custo</th></tr></thead><tbody>` +
+        list.map(o => `<tr style="border-bottom:1px solid #1e293b;"><td style="padding:6px;">${o.data || "—"}</td><td style="padding:6px;">${o.veiculo || "—"}</td><td style="padding:6px;">${o.tipo || "—"}</td><td style="padding:6px;">${o.descricao || "—"}</td><td style="padding:6px;">R$ ${Number(o.custo||0).toFixed(2)}</td></tr>`).join("") +
+        `</tbody></table>`;
+    }
+
+    const formOS = document.querySelector("#formOficinaOS");
+    if (formOS && !formOS.dataset.bound) {
+      formOS.dataset.bound = "1";
+      formOS.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const list = getOS();
+        list.unshift({
+          veiculo: document.querySelector("#osVeiculo").value,
+          tipo: document.querySelector("#osTipo").value,
+          data: document.querySelector("#osData").value,
+          custo: Number(document.querySelector("#osCusto").value || 0),
+          descricao: document.querySelector("#osDescricao").value.trim()
+        });
+        setOS(list);
+        formOS.reset();
+        renderOficina();
+        renderPulse4();
+      });
+    }
+
+    const syncAll = () => {
+      destravarInputs();
+      popularSelects();
+      renderOficina();
+      renderPulse4();
+    };
+
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("button, [role='tab']")) setTimeout(syncAll, 50);
+    });
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", syncAll);
+    } else {
+      syncAll();
     }
   })();
 </script>
