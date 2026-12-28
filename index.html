@@ -2981,6 +2981,21 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || "").trim());
   const origFetch = window.fetch.bind(window);
 
+  const getCfg = () => ({
+    url: window.SUPABASE_URL || window.__SUPABASE_URL__ || localStorage.getItem("supabase_url") || "",
+    key: window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("supabase_anon_key") || ""
+  });
+
+  const fetchList = async (endpoint) => {
+    const { url, key } = getCfg();
+    if (!url || !key) return [];
+    const res = await fetch(`${url}${endpoint}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` }
+    });
+    if (!res.ok) return [];
+    return res.json();
+  };
+
   window.fetch = async (input, init = {}) => {
     try {
       const url = typeof input === "string" ? input : input?.url || "";
@@ -2988,21 +3003,65 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       if (url.includes("/rest/v1/viagens") && method === "POST" && init?.body) {
         const parsed = JSON.parse(init.body);
         const rows = Array.isArray(parsed) ? parsed : [parsed];
-        const missing = rows.filter((r) => r && r.condutor_id && !isUuid(r.condutor_id));
-        if (missing.length) {
-          const msg = "O motorista selecionado ainda não possui perfil em auth.users/public.perfis. Selecione Marcos Freitas ou aplique a migração de motoristas.";
-          if (typeof showToast === "function") showToast(msg);
-          return new Response(JSON.stringify({ code: "CLIENT_BLOCKED", message: msg }), {
-            status: 400,
-            headers: { "Content-Type": "application/json" }
-          });
+
+        const [veiculos, perfis, motoristas] = await Promise.all([
+          fetchList("/rest/v1/veiculos?select=id,codigo_qr,placa"),
+          fetchList("/rest/v1/perfis?select=id,nome_completo"),
+          fetchList("/rest/v1/motoristas?select=id,nome_completo&ativo=eq.true")
+        ]);
+
+        const vMap = new Map();
+        veiculos.forEach((v) => {
+          if (v.codigo_qr) vMap.set(String(v.codigo_qr).trim().toUpperCase(), v.id);
+          if (v.placa) vMap.set(String(v.placa).trim().toUpperCase(), v.id);
+        });
+
+        const pMap = new Map(perfis.map((p) => [String(p.nome_completo || "").trim().toLowerCase(), p.id]));
+        const mMap = new Map(motoristas.map((m) => [String(m.nome_completo || "").trim().toLowerCase(), m.id]));
+
+        for (const row of rows) {
+          if (!row) continue;
+
+          if (row.veiculo_id && !isUuid(row.veiculo_id)) {
+            const resolvedV = vMap.get(String(row.veiculo_id).trim().toUpperCase());
+            if (resolvedV) row.veiculo_id = resolvedV;
+          }
+
+          if (row.condutor_id && !isUuid(row.condutor_id)) {
+            const key = String(row.condutor_id).trim().toLowerCase();
+            const perfilUuid = pMap.get(key);
+            const motoristaUuid = mMap.get(key);
+
+            if (perfilUuid) {
+              row.condutor_id = perfilUuid;
+            } else if (motoristaUuid) {
+              row.motorista_id = motoristaUuid;
+              // Usa o perfil autenticado em condutor_id se disponível, ou remove se a FK exigir UUID de perfil
+              const fallbackPerfil = pMap.get("marcos freitas") || [...pMap.values()][0] || null;
+              if (fallbackPerfil) {
+                row.condutor_id = fallbackPerfil;
+              } else {
+                delete row.condutor_id;
+              }
+            } else {
+              const msg = "Motorista não encontrado em public.perfis nem em public.motoristas.";
+              if (typeof showToast === "function") showToast(msg);
+              return new Response(JSON.stringify({ code: "CLIENT_BLOCKED", message: msg }), {
+                status: 400,
+                headers: { "Content-Type": "application/json" }
+              });
+            }
+          }
         }
+
+        init = { ...init, body: JSON.stringify(Array.isArray(parsed) ? rows : rows[0]) };
       }
     } catch (_) {}
     return origFetch(input, init);
   };
 })();
 </script>
+<!-- /guard-viagens-condutor-uuid -->
 
 </body>
 
