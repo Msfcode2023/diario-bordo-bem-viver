@@ -2994,19 +2994,20 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   const extractAuthHeaders = (init) => {
     const h = new Headers(init?.headers || {});
-    const apikey = h.get("apikey") || window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("supabase_anon_key") || "";
+    const apikey = h.get("apikey") || window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || "";
     const token = readStoredToken();
     const auth = h.get("Authorization") || (token ? `Bearer ${token}` : (apikey ? `Bearer ${apikey}` : ""));
     return { apikey, auth };
   };
 
   const fetchList = async (baseUrl, endpoint, headersObj) => {
-    if (!baseUrl || !headersObj.apikey) return [];
+    if (!baseUrl || !headersObj.apikey) return { rows: [], status: 0 };
     const res = await origFetch(`${baseUrl}${endpoint}`, {
       headers: { apikey: headersObj.apikey, Authorization: headersObj.auth }
     });
-    if (!res.ok) return [];
-    return res.json();
+    if (!res.ok) return { rows: [], status: res.status };
+    const rows = await res.json().catch(() => []);
+    return { rows: Array.isArray(rows) ? rows : [], status: res.status };
   };
 
   window.fetch = async (input, init = {}) => {
@@ -3020,20 +3021,20 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         const parsed = JSON.parse(init.body);
         const rows = Array.isArray(parsed) ? parsed : [parsed];
 
-        const [veiculos, perfis, motoristas] = await Promise.all([
+        const [veiculosRes, perfisRes, motoristasRes] = await Promise.all([
           fetchList(baseUrl, "/rest/v1/veiculos?select=id,codigo_qr,placa", headersObj),
           fetchList(baseUrl, "/rest/v1/perfis?select=id,nome_completo", headersObj),
           fetchList(baseUrl, "/rest/v1/motoristas?select=id,nome_completo&ativo=eq.true", headersObj)
         ]);
 
         const vMap = new Map();
-        veiculos.forEach((v) => {
+        veiculosRes.rows.forEach((v) => {
           if (v.codigo_qr) vMap.set(String(v.codigo_qr).trim().toUpperCase(), v.id);
           if (v.placa) vMap.set(String(v.placa).trim().toUpperCase(), v.id);
         });
 
-        const pMap = new Map(perfis.map((p) => [String(p.nome_completo || "").trim().toLowerCase(), p.id]));
-        const mMap = new Map(motoristas.map((m) => [String(m.nome_completo || "").trim().toLowerCase(), m.id]));
+        const pMap = new Map(perfisRes.rows.map((p) => [String(p.nome_completo || "").trim().toLowerCase(), p.id]));
+        const mMap = new Map(motoristasRes.rows.map((m) => [String(m.nome_completo || "").trim().toLowerCase(), m.id]));
 
         let addedMotoristaId = false;
 
@@ -3062,10 +3063,13 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
                 delete row.condutor_id;
               }
             } else {
-              const msg = "Motorista não encontrado em public.perfis nem em public.motoristas.";
+              const isForbidden = motoristasRes.status === 403 || perfisRes.status === 403;
+              const msg = isForbidden
+                ? "Sem permissão (403) para consultar public.motoristas/public.perfis. Verifique as políticas RLS."
+                : "Motorista não encontrado em public.perfis nem em public.motoristas.";
               if (typeof showToast === "function") showToast(msg);
-              return new Response(JSON.stringify({ code: "CLIENT_BLOCKED", message: msg }), {
-                status: 400,
+              return new Response(JSON.stringify({ code: isForbidden ? "RLS_FORBIDDEN" : "CLIENT_BLOCKED", message: msg }), {
+                status: isForbidden ? 403 : 400,
                 headers: { "Content-Type": "application/json" }
               });
             }
