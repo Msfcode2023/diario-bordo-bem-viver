@@ -4492,6 +4492,60 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-admin-123123 -->
+<!-- guard-restore-forms-after-admin -->
+<script>
+(() => {
+  if (window.__restoreFormsAfterAdmin) return;
+  window.__restoreFormsAfterAdmin = true;
+
+  const restoreView = () => {
+    // Garante que formularios e cards principais nao fiquem ocultos por display:none indevido
+    document.querySelectorAll("form, section, .card, [class*='card']").forEach((el) => {
+      if (el.id === "fleetpulseAdminOverlay" || el.closest("#fleetpulseAdminOverlay")) return;
+      const t = (el.textContent || "");
+      if (
+        t.includes("Registrar Saída") ||
+        t.includes("Registrar Chegada") ||
+        t.includes("Abastecer") ||
+        t.includes("Histórico de Percursos") ||
+        t.includes("Histórico de Abastecimentos")
+      ) {
+        if (getComputedStyle(el).display === "none") {
+          el.style.display = "";
+        }
+        el.style.visibility = "visible";
+        el.style.opacity = "1";
+      }
+    });
+
+    // Se a aba Viagens & QR estiver ativa e o tbody estiver vazio, tenta disparar refresh existente
+    const activeTab = Array.from(document.querySelectorAll("button, a")).find(
+      (b) => /viagens/i.test((b.textContent || "").trim()) && (b.className.includes("active") || b.getAttribute("aria-selected") === "true")
+    );
+    const hasRows = document.querySelector("table tbody tr");
+    if (!hasRows && typeof window.hydrateMetaAndRender === "function") {
+      try { window.hydrateMetaAndRender(null); } catch (_) {}
+    }
+    if (!activeTab && !hasRows) {
+      const viagensBtn = Array.from(document.querySelectorAll("button, a")).find(
+        (b) => /viagens\s*&\s*qr/i.test((b.textContent || "").trim())
+      );
+      if (viagensBtn && localStorage.getItem("fleetpulse_admin_session_v1") === "1") {
+        // Nao forca troca se o utilizador estiver intencionalmente noutra aba com conteudo
+      }
+    }
+  };
+
+  window.addEventListener("fleetpulse:admin-change", () => {
+    setTimeout(restoreView, 80);
+    setTimeout(restoreView, 400);
+  });
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(restoreView, 300));
+  setTimeout(restoreView, 1200);
+})();
+</script>
+<!-- /guard-restore-forms-after-admin -->
 </body>
 
 </html>
