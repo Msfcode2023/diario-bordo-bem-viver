@@ -2920,6 +2920,61 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 
+<!-- fix-vg-motoristas-lista -->
+<script>
+(() => {
+  const DRIVERS = [
+    "Warlei Alves",
+    "Ederson Arruda",
+    "Marcos Maciel",
+    "Marcos Freitas",
+    "Jhefferson",
+    "Claudemir Telles",
+    "Josmar Paz"
+  ];
+
+  const syncMotoristas = () => {
+    const sel = document.querySelector("#vgMotoristaSaida");
+    if (!sel) return;
+    const currentVal = sel.value;
+    const opts = [...sel.options];
+    const hasVehicleLeak = opts.some((o) => /SPV5D04|SPV5D33|SPW0J16|SQB2D99|Hatch|Cabine Dupla|Furg[aã]o/i.test(o.textContent || ""));
+    const matchesDrivers = opts.length === DRIVERS.length + 1 && DRIVERS.every((d, i) => (opts[i + 1]?.textContent || "").trim() === d);
+
+    if (hasVehicleLeak || !matchesDrivers) {
+      sel.innerHTML = '<option value="">Selecione o motorista</option>' +
+        DRIVERS.map((name) => `<option value="${name}">${name}</option>`).join("");
+      if (DRIVERS.includes(currentVal)) sel.value = currentVal;
+    } else if (opts[0] && /selecione o ve[ií]culo/i.test(opts[0].textContent || "")) {
+      opts[0].textContent = "Selecione o motorista";
+    }
+  };
+
+  const syncVeiculosLabels = () => {
+    document.querySelectorAll("select option").forEach((opt) => {
+      const t = opt.textContent || "";
+      if (t.includes("SPW0J16") && t.includes("Cabine Dupla")) {
+        opt.textContent = t.replace("Cabine Dupla", "Furgão Assist.");
+      }
+      if (t.includes("SQB2D99") && t.includes("Furgão Assist.")) {
+        opt.textContent = t.replace("Furgão Assist.", "Toyota Hilux");
+      }
+    });
+  };
+
+  const run = () => {
+    syncMotoristas();
+    syncVeiculosLabels();
+  };
+
+  document.addEventListener("DOMContentLoaded", run);
+  new MutationObserver(run).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  setTimeout(run, 200);
+  setTimeout(run, 800);
+  setTimeout(run, 2000);
+})();
+</script>
+
 </body>
 
 </html>
