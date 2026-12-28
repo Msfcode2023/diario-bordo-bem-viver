@@ -4924,6 +4924,127 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-patch-uuid-fix -->
+<!-- guard-export-pdf -->
+<style id="fleetpulsePrintStyle">
+  @media print {
+    body {
+      background: #ffffff !important;
+      color: #111827 !important;
+      margin: 0 !important;
+      padding: 12px !important;
+    }
+    #fleetpulseAdminOverlay,
+    [id*="Overlay"],
+    nav,
+    .tabs,
+    [class*="tabs"],
+    button,
+    .crud-btn,
+    input,
+    select,
+    textarea {
+      display: none !important;
+    }
+    [data-pdf-print-header="1"] {
+      display: block !important;
+      margin-bottom: 12px !important;
+      padding-bottom: 8px !important;
+      border-bottom: 2px solid #111827 !important;
+      font-family: Arial, sans-serif !important;
+    }
+    table {
+      width: 100% !important;
+      border-collapse: collapse !important;
+      font-size: 11px !important;
+    }
+    th, td {
+      border: 1px solid #cbd5e1 !important;
+      padding: 6px 8px !important;
+      color: #111827 !important;
+      background: #ffffff !important;
+    }
+    th:last-child, td:last-child {
+      display: none !important;
+    }
+  }
+  [data-pdf-print-header="1"] {
+    display: none;
+  }
+</style>
+<script>
+(() => {
+  if (window.__fleetpulsePdfExport) return;
+  window.__fleetpulsePdfExport = true;
+
+  const ensurePrintHeader = () => {
+    let hdr = document.querySelector('[data-pdf-print-header="1"]');
+    if (!hdr) {
+      hdr = document.createElement("div");
+      hdr.setAttribute("data-pdf-print-header", "1");
+      document.body.prepend(hdr);
+    }
+    const activeTab = Array.from(document.querySelectorAll("button, a")).find((el) => {
+      const cls = String(el.className || "");
+      return (cls.includes("active") || el.getAttribute("aria-selected") === "true") &&
+        /pulse|viagens|combust[íi]vel|oficina|frota|fluxo|api/i.test((el.textContent || "").trim());
+    });
+    const secName = activeTab ? (activeTab.textContent || "").trim() : "Relatório";
+    const nowStr = new Date().toLocaleString("pt-BR");
+    hdr.innerHTML = `
+      <div style="font-size:18px;font-weight:700;">Bem Viver • Fleet Pulse — Relatório (${secName})</div>
+      <div style="font-size:12px;color:#374151;margin-top:2px;">CNPJ 43.443.549/0001-63 • Emitido em ${nowStr}</div>
+    `;
+  };
+
+  const exportPdf = () => {
+    ensurePrintHeader();
+    const prevTitle = document.title;
+    const stamp = new Date().toISOString().slice(0, 10);
+    document.title = `relatorio-fleet-pulse-${stamp}`;
+    const restore = () => {
+      document.title = prevTitle;
+      window.removeEventListener("afterprint", restore);
+    };
+    window.addEventListener("afterprint", restore);
+    window.print();
+    setTimeout(restore, 1500);
+  };
+
+  const mountPdfButton = () => {
+    if (document.getElementById("btnExportPdf")) return;
+    const csvBtn = Array.from(document.querySelectorAll("button, a")).find(
+      (el) => /^csv$/i.test((el.textContent || "").trim())
+    );
+    const btn = document.createElement("button");
+    btn.id = "btnExportPdf";
+    btn.type = "button";
+    btn.textContent = "PDF";
+    btn.title = "Exportar relatório visível em PDF";
+    if (csvBtn) {
+      btn.className = csvBtn.className || "crud-btn";
+      btn.style.marginLeft = "6px";
+      csvBtn.insertAdjacentElement("afterend", btn);
+    } else {
+      const header = document.querySelector("header") || document.body;
+      btn.className = "crud-btn";
+      header.appendChild(btn);
+    }
+    btn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      exportPdf();
+    });
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    mountPdfButton();
+    ensurePrintHeader();
+  });
+  setTimeout(mountPdfButton, 400);
+  setTimeout(mountPdfButton, 1500);
+})();
+</script>
+<!-- /guard-export-pdf -->
 </body>
 
 </html>
