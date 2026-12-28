@@ -4205,10 +4205,90 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 </script>
 <!-- /guard-patch-delete-headers -->
 <!-- guard-admin-123123 -->
+<style>
+  #fleetpulseAdminOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(4px);
+    padding: 16px;
+  }
+  #fleetpulseAdminOverlay.open {
+    display: flex;
+  }
+  #fleetpulseAdminCard {
+    width: 100%;
+    max-width: 380px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    color: #f8fafc;
+  }
+  #fleetpulseAdminCard .fp-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  #fleetpulseAdminCard h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  #fleetpulseAdminCard .fp-close {
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    border-radius: 8px;
+    width: 32px;
+    height: 32px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+  #fleetpulseAdminCard form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #fleetpulseAdminCard label {
+    font-size: 12px;
+    color: #94a3b8;
+  }
+  #fleetpulseAdminCard input {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid #334155;
+    background: #020617;
+    color: #f8fafc;
+  }
+  #fleetpulseAdminCard .fp-err {
+    min-height: 16px;
+    font-size: 12px;
+    color: #f87171;
+  }
+  #fleetpulseAdminCard button[type="submit"] {
+    padding: 11px 14px;
+    border-radius: 8px;
+    border: 0;
+    background: #06b6d4;
+    color: #06202a;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
 <script>
 (() => {
-  if (window.__admin123123CleanInstalled) return;
-  window.__admin123123CleanInstalled = true;
+  if (window.__admin123123ModalV3) return;
+  window.__admin123123ModalV3 = true;
 
   const ADMIN_USER = "admin";
   const ADMIN_PASS = "123123";
@@ -4220,6 +4300,19 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     } catch (_) {
       return false;
     }
+  };
+
+  const updateHeaderBadge = () => {
+    const logged = isAdminLogged();
+    document.querySelectorAll("button, a, span").forEach((el) => {
+      const txt = (el.textContent || "").trim();
+      if (/^modo consulta/i.test(txt) && logged) el.textContent = "Admin: admin";
+      if (/^entrar \(admin\)$/i.test(txt) && logged) el.textContent = "Sair";
+    });
+    document.querySelectorAll(".crud-btn, [data-admin-only], .admin-only").forEach((el) => {
+      el.style.display = "";
+      el.removeAttribute("disabled");
+    });
   };
 
   const setAdminLogged = (active) => {
@@ -4238,89 +4331,66 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     updateHeaderBadge();
   };
 
-  const updateHeaderBadge = () => {
-    const logged = isAdminLogged();
-    document.querySelectorAll("button, a, span").forEach((el) => {
-      const txt = (el.textContent || "").trim();
-      if (/^modo consulta/i.test(txt) && logged) el.textContent = "Admin: admin";
-      if (/^entrar \(admin\)$/i.test(txt) && logged) el.textContent = "Sair";
-    });
-    document.querySelectorAll(".crud-btn, [data-admin-only], .admin-only").forEach((el) => {
-      el.style.display = "";
-      el.removeAttribute("disabled");
-    });
-  };
+  const ensureOverlay = () => {
+    let overlay = document.getElementById("fleetpulseAdminOverlay");
+    if (overlay) return overlay;
 
-  const closeLoginModal = (root) => {
-    if (!root) return;
-    const modal = root.closest("[role='dialog'], dialog, .modal, .backdrop, [id*='login'], [class*='login']") || root;
-    modal.style.display = "none";
-    modal.setAttribute("aria-hidden", "true");
-    document.querySelectorAll("div").forEach((el) => {
-      const s = getComputedStyle(el);
-      const t = (el.textContent || "");
-      if (t.includes("Login Administrativo") && t.length < 500 && (s.position === "fixed" || s.position === "absolute")) {
-        el.style.display = "none";
-      }
-    });
-  };
-
-  const rebuildSingleLoginForm = (container) => {
-    if (!container || container.dataset.cleanLoginBuilt === "1") return;
-    container.dataset.cleanLoginBuilt = "1";
-
-    // Remove formularios/inputs/botoes duplicados dentro do modal
-    container.querySelectorAll("form").forEach((f) => f.remove());
-    container.querySelectorAll("input, button[type='submit']").forEach((el) => {
-      const label = (el.textContent || "").trim().toLowerCase();
-      if (el.tagName === "INPUT" || label === "entrar") el.remove();
-    });
-
-    const form = document.createElement("form");
-    form.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:14px;width:100%;max-width:340px;";
-    form.innerHTML = `
-      <label style="font-size:12px;color:#94a3b8;text-align:left;">Usuário</label>
-      <input data-admin-user type="text" autocomplete="username" value="admin"
-        style="padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
-      <label style="font-size:12px;color:#94a3b8;text-align:left;">Senha</label>
-      <input data-admin-pass type="password" autocomplete="current-password" placeholder="Digite a senha"
-        style="padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
-      <div data-admin-err style="color:#f87171;font-size:12px;min-height:16px;text-align:left;"></div>
-      <button type="submit"
-        style="padding:10px 14px;border-radius:8px;border:0;background:#06b6d4;color:#06202a;font-weight:700;cursor:pointer;">
-        Entrar
-      </button>
+    overlay = document.createElement("div");
+    overlay.id = "fleetpulseAdminOverlay";
+    overlay.innerHTML = `
+      <div id="fleetpulseAdminCard" role="dialog" aria-modal="true" aria-label="Login Administrativo">
+        <div class="fp-head">
+          <h3>Login Administrativo</h3>
+          <button type="button" class="fp-close" aria-label="Fechar">×</button>
+        </div>
+        <form id="fleetpulseAdminForm">
+          <label for="fpAdminUser">Usuário</label>
+          <input id="fpAdminUser" type="text" autocomplete="username" value="admin" />
+          <label for="fpAdminPass">Senha</label>
+          <input id="fpAdminPass" type="password" autocomplete="current-password" placeholder="Digite a senha" />
+          <div class="fp-err" id="fpAdminErr"></div>
+          <button type="submit">Entrar</button>
+        </form>
+      </div>
     `;
 
-    form.addEventListener("submit", (ev) => {
+    const close = () => overlay.classList.remove("open");
+    overlay.querySelector(".fp-close").addEventListener("click", close);
+    overlay.addEventListener("click", (ev) => {
+      if (ev.target === overlay) close();
+    });
+
+    overlay.querySelector("#fleetpulseAdminForm").addEventListener("submit", (ev) => {
       ev.preventDefault();
-      ev.stopImmediatePropagation();
-      const u = (form.querySelector("[data-admin-user]").value || "").trim();
-      const p = (form.querySelector("[data-admin-pass]").value || "").trim();
-      const err = form.querySelector("[data-admin-err]");
+      const u = (document.getElementById("fpAdminUser").value || "").trim();
+      const p = (document.getElementById("fpAdminPass").value || "").trim();
+      const err = document.getElementById("fpAdminErr");
       if (u === ADMIN_USER && p === ADMIN_PASS) {
         setAdminLogged(true);
-        if (err) err.textContent = "";
-        closeLoginModal(container);
-      } else if (err) {
+        err.textContent = "";
+        close();
+      } else {
         err.textContent = "Usuário ou senha inválidos.";
       }
-    }, true);
+    });
 
-    container.appendChild(form);
+    document.body.appendChild(overlay);
+    return overlay;
   };
 
-  const scanLoginModal = () => {
-    const candidates = Array.from(document.querySelectorAll("div, section, dialog")).filter((el) => {
+  const hideNativeBrokenLogin = () => {
+    const overlay = ensureOverlay();
+    document.querySelectorAll("div, section, dialog").forEach((el) => {
+      if (el.id === "fleetpulseAdminOverlay" || el.closest("#fleetpulseAdminOverlay")) return;
       const txt = (el.textContent || "").trim();
-      if (!txt.includes("Login Administrativo") || txt.length > 500) return false;
-      const rect = el.getBoundingClientRect();
-      return rect.width > 180 && rect.height > 120 && getComputedStyle(el).display !== "none";
+      if (txt.includes("Login Administrativo") && txt.length < 400) {
+        const st = getComputedStyle(el);
+        if (st.position === "fixed" || st.position === "absolute" || el.tagName === "DIALOG") {
+          el.style.display = "none";
+          overlay.classList.add("open");
+        }
+      }
     });
-    if (!candidates.length) return;
-    // Escolhe o contentor mais interno que contem o titulo
-    const box = candidates.sort((a, b) => a.textContent.length - b.textContent.length)[0];
-    rebuildSingleLoginForm(box);
   };
 
   document.addEventListener("click", (ev) => {
@@ -4331,17 +4401,24 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       ev.preventDefault();
       ev.stopImmediatePropagation();
       setAdminLogged(false);
+      return;
     }
-    if (label.includes("entrar")) {
-      setTimeout(scanLoginModal, 80);
+    if (label.includes("entrar (admin)") || label === "entrar admin") {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      ensureOverlay().classList.add("open");
+      setTimeout(() => document.getElementById("fpAdminPass")?.focus(), 40);
     }
   }, true);
 
   window.__FLEET_IS_ADMIN__ = isAdminLogged();
-  const obs = new MutationObserver(scanLoginModal);
+  const obs = new MutationObserver(hideNativeBrokenLogin);
   obs.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("DOMContentLoaded", scanLoginModal);
-  setTimeout(scanLoginModal, 300);
+  document.addEventListener("DOMContentLoaded", () => {
+    ensureOverlay();
+    updateHeaderBadge();
+    hideNativeBrokenLogin();
+  });
 })();
 </script>
 <!-- /guard-admin-123123 -->
