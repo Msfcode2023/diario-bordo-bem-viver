@@ -3480,6 +3480,238 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 </script>
 <!-- /guard-ui-auth-historico-crud -->
 
+<!-- guard-historico-auto-render -->
+<script>
+(() => {
+  if (window.__historicoAutoRenderV1) return;
+  window.__historicoAutoRenderV1 = true;
+
+  const BASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const KNOWN_NAMES = new Map([
+    ["7c951954-abcd-46b1-b01c-0633c1109c05", "Marcos Freitas"],
+    ["60f0abed-f68d-498b-8f37-3e5960227f2a", "Warlei Alves"]
+  ]);
+
+  let lastTrips = [];
+  let veicMap = new Map();
+  let nameMap = new Map(KNOWN_NAMES);
+
+  const getHeaders = () => {
+    let apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || localStorage.getItem("sb_publishable_key") || "";
+    if (!apikey) {
+      const k = Object.keys(localStorage).find((x) => x.startsWith("sb_publishable_"));
+      if (k) apikey = localStorage.getItem(k) || "";
+    }
+    let token = "";
+    try {
+      const k = Object.keys(localStorage).find((x) => /^sb-.*-auth-token$/.test(x));
+      const p = k ? JSON.parse(localStorage.getItem(k) || "null") : null;
+      token = p?.access_token || p?.currentSession?.access_token || "";
+      if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
+    } catch (_) {}
+    if (!apikey) return null;
+    return {
+      apikey,
+      Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    };
+  };
+
+  const findHistoryCard = () => {
+    const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,strong,div"));
+    const h = headings.find((el) => /hist[óo]rico de percursos/i.test((el.textContent || "").trim()) && el.children.length === 0);
+    return h ? (h.closest("section,article,.card,.panel") || h.parentElement) : null;
+  };
+
+  const ensureTable = (card) => {
+    let table = card.querySelector("table");
+    if (!table) {
+      table = document.createElement("table");
+      table.style.width = "100%";
+      table.style.borderCollapse = "collapse";
+      table.style.marginTop = "12px";
+      table.innerHTML = `
+        <thead>
+          <tr>
+            <th>Veículo</th>
+            <th>Motorista</th>
+            <th>Percurso</th>
+            <th>Saída</th>
+            <th>Chegada</th>
+            <th>KM</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      `;
+      card.appendChild(table);
+    }
+    let tbody = table.querySelector("tbody");
+    if (!tbody) {
+      tbody = document.createElement("tbody");
+      table.appendChild(tbody);
+    }
+    return { table, tbody };
+  };
+
+  const fmtDate = (iso) => {
+    if (!iso) return "Em aberto";
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? String(iso) : d.toLocaleString("pt-BR");
+  };
+
+  const renderRows = (trips) => {
+    const card = findHistoryCard();
+    if (!card || !Array.isArray(trips) || !trips.length) return;
+    const { tbody } = ensureTable(card);
+    if (tbody.children.length > 0 && tbody.dataset.autoRendered === "1" && tbody.dataset.count === String(trips.length)) return;
+
+    tbody.innerHTML = "";
+    for (const t of trips) {
+      const v = veicMap.get(String(t.veiculo_id || "").toLowerCase());
+      const veicTxt = v ? (v.codigo_qr || v.placa || t.veiculo_id) : (t.veiculo_id || "—");
+
+      const motKey = String(t.motorista_id || "").toLowerCase();
+      const condKey = String(t.condutor_id || "").toLowerCase();
+      const motTxt = (motKey && nameMap.get(motKey)) || (condKey && nameMap.get(condKey)) || t.motorista_id || t.condutor_id || "—";
+
+      const origem = t.origem ? `Origem: ${t.origem}` : "";
+      const destino = t.destino || t.finalidade || "";
+      const percurso = [origem, destino].filter(Boolean).join(" | ") || "—";
+
+      const kmTxt = t.km_retorno != null && t.km_saida != null
+        ? `${t.km_saida} → ${t.km_retorno}`
+        : `Saída: ${t.km_saida ?? "—"}`;
+
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${veicTxt}</td>
+        <td>${motTxt}</td>
+        <td>${percurso}</td>
+        <td>${fmtDate(t.saida_em)}</td>
+        <td>${fmtDate(t.retorno_em)}</td>
+        <td>${kmTxt}</td>
+        <td>${t.status || "—"}</td>
+        <td></td>
+      `;
+
+      const tdAct = tr.lastElementChild;
+      const btnEdit = document.createElement("button");
+      btnEdit.type = "button";
+      btnEdit.className = "crud-btn";
+      btnEdit.textContent = "Editar";
+      btnEdit.addEventListener("click", () => {
+        const backdrop = document.getElementById("modalEditViagemBackdrop");
+        if (!backdrop) return;
+        document.getElementById("editViagemId").value = t.id;
+        document.getElementById("editDestino").value = t.destino || t.finalidade || "";
+        document.getElementById("editKmSaida").value = t.km_saida ?? "";
+        document.getElementById("editKmRetorno").value = t.km_retorno ?? "";
+        document.getElementById("editStatus").value = t.status || "em_andamento";
+        backdrop.style.display = "flex";
+      });
+
+      const btnDel = document.createElement("button");
+      btnDel.type = "button";
+      btnDel.className = "crud-btn danger";
+      btnDel.textContent = "Excluir";
+      btnDel.addEventListener("click", async () => {
+        if (!confirm("Deseja realmente excluir este percurso?")) return;
+        const h = getHeaders();
+        if (!h) return alert("Sem credenciais do Supabase.");
+        const res = await fetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(t.id)}`, {
+          method: "DELETE",
+          headers: h
+        });
+        if (!res.ok) return alert(`Erro ao excluir (${res.status})`);
+        lastTrips = lastTrips.filter((x) => x.id !== t.id);
+        tbody.dataset.autoRendered = "0";
+        renderRows(lastTrips);
+      });
+
+      tdAct.append(btnEdit, btnDel);
+      tbody.appendChild(tr);
+    }
+    tbody.dataset.autoRendered = "1";
+    tbody.dataset.count = String(trips.length);
+  };
+
+  const hydrateMetaAndRender = async (tripsFromFetch) => {
+    const h = getHeaders();
+    if (h) {
+      try {
+        const [vRes, mRes, pRes] = await Promise.all([
+          fetch(`${BASE_URL}/rest/v1/veiculos?select=id,codigo_qr,placa`, { headers: h }),
+          fetch(`${BASE_URL}/rest/v1/motoristas?select=id,nome_completo`, { headers: h }),
+          fetch(`${BASE_URL}/rest/v1/perfis?select=id,nome_completo`, { headers: h })
+        ]);
+        if (vRes.ok) {
+          const vRows = await vRes.json().catch(() => []);
+          veicMap = new Map(vRows.map((v) => [String(v.id).toLowerCase(), v]));
+        }
+        for (const res of [mRes, pRes]) {
+          if (!res.ok) continue;
+          const rows = await res.json().catch(() => []);
+          for (const r of rows) {
+            if (r?.id && r?.nome_completo) nameMap.set(String(r.id).toLowerCase(), String(r.nome_completo).trim());
+          }
+        }
+      } catch (_) {}
+    }
+    if (Array.isArray(tripsFromFetch) && tripsFromFetch.length) {
+      lastTrips = tripsFromFetch;
+    }
+    if (lastTrips.length) renderRows(lastTrips);
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const res = await origFetch(input, init);
+    try {
+      const url = typeof input === "string" ? input : input?.url || "";
+      const method = String(init?.method || input?.method || "GET").toUpperCase();
+      if (method === "GET" && url.includes("/rest/v1/viagens") && !url.includes("status=eq.em_andamento") && res.ok) {
+        const clone = res.clone();
+        clone.json().then((rows) => {
+          if (Array.isArray(rows) && rows.length) hydrateMetaAndRender(rows);
+        }).catch(() => {});
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  const fallbackLoad = async () => {
+    const card = findHistoryCard();
+    if (!card) return;
+    const tbody = card.querySelector("tbody");
+    if (tbody && tbody.children.length > 0) return;
+    const h = getHeaders();
+    if (!h) return;
+    try {
+      const res = await fetch(`${BASE_URL}/rest/v1/viagens?select=*&order=saida_em.desc&limit=50`, { headers: h });
+      if (!res.ok) return;
+      const rows = await res.json().catch(() => []);
+      if (Array.isArray(rows) && rows.length) await hydrateMetaAndRender(rows);
+    } catch (_) {}
+  };
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(fallbackLoad, 700));
+  window.addEventListener("load", () => setTimeout(fallbackLoad, 1200));
+  const obs = new MutationObserver(() => {
+    const card = findHistoryCard();
+    if (!card) return;
+    const tbody = card.querySelector("tbody");
+    if (lastTrips.length && (!tbody || tbody.children.length === 0)) {
+      renderRows(lastTrips);
+    }
+  });
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<!-- /guard-historico-auto-render -->
 </body>
 
 </html>
