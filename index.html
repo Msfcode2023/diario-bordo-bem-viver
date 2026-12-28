@@ -3533,6 +3533,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       table.style.width = "100%";
       table.style.borderCollapse = "collapse";
       table.style.marginTop = "12px";
+      table.style.tableLayout = "auto";
+      card.style.overflowX = "auto";
       table.innerHTML = `
         <thead>
           <tr>
@@ -3712,7 +3714,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     if (!h) return;
     try {
       const res = await fetch(`${BASE_URL}/rest/v1/viagens?select=*&order=saida_em.desc&limit=50`, { headers: h });
-      if (res.status === 401 || res.status === 403) { authBlockedUntil = Date.now() + 30000; return; }
+      if (res.status === 401 || res.status === 403) { authBlockedUntil = Date.now() + 120000; return; }
       if (!res.ok) return;
       const rows = await res.json().catch(() => []);
       if (Array.isArray(rows) && rows.length) await hydrateMetaAndRender(rows);
@@ -3721,13 +3723,18 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   document.addEventListener("DOMContentLoaded", () => setTimeout(fallbackLoad, 700));
   window.addEventListener("load", () => setTimeout(fallbackLoad, 1200));
+  let obsTimer = null;
   const obs = new MutationObserver(() => {
+    if (typeof authBlockedUntil !== "undefined" && Date.now() < authBlockedUntil) return;
+    clearTimeout(obsTimer);
+    obsTimer = setTimeout(() => {
     const card = findHistoryCard();
     if (!card) return;
     const tbody = card.querySelector("tbody");
     if (lastTrips.length && (!tbody || tbody.children.length === 0)) {
       renderRows(lastTrips);
     }
+    }, 400);
   });
   obs.observe(document.documentElement, { childList: true, subtree: true });
 })();
