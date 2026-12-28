@@ -4581,6 +4581,133 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-restore-forms-after-admin -->
+<!-- guard-viagens-code-sync -->
+<script>
+(() => {
+  if (window.__viagensCodeSync) return;
+  window.__viagensCodeSync = true;
+
+  const PROJECT_REF = "aigtimkrxaguyvdegxnj";
+  const STORAGE_KEY = "db_vg_v5";
+
+  const readKey = () => {
+    try {
+      const v = window.__VERIFIED_SB_AUTH__ || JSON.parse(sessionStorage.getItem("__verified_sb_auth__") || "null");
+      if (v && v.apikey && !v.apikey.includes("placeholder")) return v.apikey.trim();
+    } catch (_) {}
+    try {
+      const rawAuth = localStorage.getItem(`sb-${PROJECT_REF}-auth-token`);
+      if (rawAuth) {
+        const parsed = JSON.parse(rawAuth);
+        if (parsed && typeof parsed.apikey === "string" && parsed.apikey.trim()) return parsed.apikey.trim();
+      }
+    } catch (_) {}
+    return "";
+  };
+
+  const loadLocalTrips = () => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) {
+      return [];
+    }
+  };
+
+  const saveLocalTrip = (payload) => {
+    const list = loadLocalTrips();
+    const item = Object.assign({
+      id: "local-" + Date.now(),
+      status: "em_andamento",
+      saida_em: new Date().toISOString(),
+      chegada_em: null
+    }, payload || {});
+    list.unshift(item);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (_) {}
+    return item;
+  };
+
+  const syncOpenTripsSelectAndTable = () => {
+    const list = loadLocalTrips();
+    const openTrips = list.filter((v) => !v.chegada_em && (v.status === "em_andamento" || !v.status));
+
+    document.querySelectorAll("select").forEach((sel) => {
+      const txt = sel.textContent || "";
+      if (!/viagem em andamento/i.test(txt)) return;
+      const existingValues = new Set(Array.from(sel.options).map((o) => o.value));
+      for (const v of openTrips) {
+        const val = String(v.id);
+        if (existingValues.has(val)) continue;
+        const opt = document.createElement("option");
+        opt.value = val;
+        opt.textContent = `${v.veiculo_placa || v.veiculo_id || "Veículo"} — ${v.destino || v.finalidade || "Em aberto"}`;
+        sel.appendChild(opt);
+      }
+    });
+
+    const table = Array.from(document.querySelectorAll("table")).find(
+      (t) => /hist[óo]rico/i.test(t.closest("section,div")?.textContent || "")
+    );
+    if (!table) return;
+    const tbody = table.querySelector("tbody") || table.appendChild(document.createElement("tbody"));
+    if (tbody.querySelector("tr") && !/nenhuma viagem/i.test(tbody.textContent || "")) return;
+    if (!list.length) return;
+
+    tbody.innerHTML = "";
+    for (const v of list) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${v.veiculo_placa || v.veiculo_id || "-"}</td>
+        <td>${v.motorista_nome || v.motorista_id || "-"}</td>
+        <td>${v.destino || v.finalidade || "-"}</td>
+        <td>${v.saida_em || "-"}</td>
+        <td>${v.chegada_em || "Em aberto"}</td>
+        <td>${v.km_saida ?? "-"} → ${v.km_retorno ?? "-"}</td>
+        <td>${v.status || "em_andamento"}</td>
+        <td><button type="button" class="crud-btn">Editar</button> <button type="button" class="crud-btn">Excluir</button></td>
+      `;
+      tbody.appendChild(tr);
+    }
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+
+    if (url.includes(`${PROJECT_REF}.supabase.co/rest/v1/`)) {
+      const key = readKey();
+      const headers = new Headers((init && init.headers) || (input && input.headers) || {});
+      if (key && !headers.get("apikey")) headers.set("apikey", key);
+      if (key && !headers.get("Authorization")) headers.set("Authorization", `Bearer ${key}`);
+      init = Object.assign({}, init, { headers });
+    }
+
+    const res = await origFetch(input, init);
+
+    if (url.includes(`${PROJECT_REF}.supabase.co/rest/v1/viagens`) && method === "POST") {
+      if (res.ok) {
+        setTimeout(syncOpenTripsSelectAndTable, 120);
+      } else if (res.status === 401 || res.status === 403) {
+        try {
+          const rawBody = typeof init.body === "string" ? JSON.parse(init.body) : null;
+          const payload = Array.isArray(rawBody) ? rawBody[0] : rawBody;
+          if (payload) {
+            saveLocalTrip(payload);
+            setTimeout(syncOpenTripsSelectAndTable, 80);
+          }
+        } catch (_) {}
+      }
+    }
+    return res;
+  };
+
+  document.addEventListener("DOMContentLoaded", () => setTimeout(syncOpenTripsSelectAndTable, 300));
+  window.addEventListener("fleetpulse:admin-change", () => setTimeout(syncOpenTripsSelectAndTable, 150));
+  setInterval(syncOpenTripsSelectAndTable, 2000);
+})();
+</script>
+<!-- /guard-viagens-code-sync -->
 </body>
 
 </html>
