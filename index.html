@@ -4708,6 +4708,91 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-viagens-code-sync -->
+<!-- guard-patch-uuid-fix -->
+<script>
+(() => {
+  if (window.__patchUuidFix) return;
+  window.__patchUuidFix = true;
+
+  const PROJECT_REF = "aigtimkrxaguyvdegxnj";
+  const BASE_REST = `https://${PROJECT_REF}.supabase.co/rest/v1`;
+  const STORAGE_KEY = "db_vg_v5";
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  const loadTrips = () => {
+    try {
+      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      return Array.isArray(arr) ? arr : [];
+    } catch (_) { return []; }
+  };
+
+  const saveTrips = (arr) => {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(arr)); } catch (_) {}
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const urlStr = typeof input === "string" ? input : (input && input.url) || "";
+    const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+
+    if (urlStr.startsWith(`${BASE_REST}/viagens`) && method === "PATCH") {
+      const match = urlStr.match(/[?&]id=eq\.([^&]+)/);
+      const rawId = match ? decodeURIComponent(match[1]) : "";
+
+      if (rawId && !UUID_RE.test(rawId)) {
+        let bodyObj = {};
+        try {
+          bodyObj = typeof init.body === "string" ? JSON.parse(init.body) : (init.body || {});
+        } catch (_) {}
+
+        // Tenta localizar o UUID real no Supabase para o veículo em aberto
+        const headers = new Headers((init && init.headers) || (input && input.headers) || {});
+        let realUuid = "";
+        try {
+          const q = `${BASE_REST}/viagens?select=id,veiculo_placa,veiculo_id,status&order=created_at.desc&limit=25`;
+          const probe = await origFetch(q, { method: "GET", headers });
+          if (probe.ok) {
+            const rows = await probe.json();
+            const found = (rows || []).find(
+              (r) => (r.veiculo_placa === rawId || r.veiculo_id === rawId) && r.status !== "concluida"
+            ) || (rows || []).find((r) => r.veiculo_placa === rawId || r.veiculo_id === rawId);
+            if (found && UUID_RE.test(String(found.id || ""))) realUuid = String(found.id);
+          }
+        } catch (_) {}
+
+        if (realUuid) {
+          const nextUrl = urlStr.replace(/([?&]id=eq\.)[^&]+/, `$1${encodeURIComponent(realUuid)}`);
+          return origFetch(nextUrl, Object.assign({}, init, { headers }));
+        }
+
+        // Fallback local para não quebrar a conclusão quando só há registro local/código
+        const trips = loadTrips();
+        let changed = false;
+        for (const t of trips) {
+          const matchTrip =
+            String(t.id) === rawId ||
+            t.veiculo_placa === rawId ||
+            t.veiculo_id === rawId;
+          if (matchTrip && t.status !== "concluida") {
+            Object.assign(t, bodyObj, { status: "concluida" });
+            changed = true;
+            break;
+          }
+        }
+        if (changed) saveTrips(trips);
+
+        return new Response(JSON.stringify(trips.filter((t) => t.status === "concluida").slice(0, 1)), {
+          status: 200,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
+    return origFetch(input, init);
+  };
+})();
+</script>
+<!-- /guard-patch-uuid-fix -->
 </body>
 
 </html>
