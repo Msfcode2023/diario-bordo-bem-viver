@@ -3,6 +3,33 @@
 <html lang="pt-BR">
 
 <head>
+<!-- circuit-breaker-401 -->
+<script>
+(() => {
+  if (window.__fetch401BreakerInstalled) return;
+  window.__fetch401BreakerInstalled = true;
+  const baseFetch = window.fetch.bind(window);
+  const blockedUntil = new Map();
+
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    const now = Date.now();
+    const until = blockedUntil.get(url) || 0;
+    if (url.includes("/rest/v1/viagens") && now < until) {
+      return new Response(JSON.stringify({ message: "401 circuit breaker active" }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    const res = await baseFetch(input, init);
+    if (url.includes("/rest/v1/viagens") && (res.status === 401 || res.status === 403)) {
+      blockedUntil.set(url, Date.now() + 60000);
+    }
+    return res;
+  };
+})();
+</script>
+<!-- /circuit-breaker-401 -->
 
   <meta charset="utf-8" />
 
@@ -3475,7 +3502,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   });
   window.addEventListener("load", () => setTimeout(() => enhanceHistoryTable(true), 500));
   const obs = new MutationObserver(schedule);
-  obs.observe(document.documentElement, { childList: true, subtree: true });
+  obs.observe(document.documentElement, { childList: true, subtree: true }); setTimeout(() => obs.disconnect(), 8000);
 })();
 </script>
 <!-- /guard-ui-auth-historico-crud -->
@@ -3736,7 +3763,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     }
     }, 400);
   });
-  obs.observe(document.documentElement, { childList: true, subtree: true });
+  obs.observe(document.documentElement, { childList: true, subtree: true }); setTimeout(() => obs.disconnect(), 8000);
 })();
 </script>
 <!-- /guard-historico-auto-render -->
