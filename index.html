@@ -3565,25 +3565,32 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     };
   };
 
-  const loadQrMap = async () => {
-    try {
-      const r = await origFetch("/vehicles-qr-map.json", { cache: "no-store" });
-      if (!r.ok) return;
-      const data = await r.json().catch(() => null);
-      if (!data) return;
-      const entries = Array.isArray(data) ? data : Object.entries(data).map(([k, v]) => ({ id: k, ...(typeof v === "object" ? v : { codigo_qr: v }) }));
-      for (const item of entries) {
-        const id = String(item?.id || item?.veiculo_id || "").toLowerCase();
-        const label = item?.codigo_qr || item?.placa || item?.codigo || item?.label;
-        if (id && label) veicMap.set(id, String(label).trim());
-      }
-    } catch (_) {}
-  };
+  const loadQrMap = async () => {};
 
   const findHistoryCard = () => {
     const headings = Array.from(document.querySelectorAll("h1,h2,h3,h4,strong,div"));
     const h = headings.find((el) => /hist[óo]rico de percursos/i.test((el.textContent || "").trim()) && (el.textContent || "").length < 120);
     return h ? (h.closest("section,article,.card,.panel") || h.parentElement) : null;
+  };
+
+  
+  const dedupeActionsColumns = (table) => {
+    const theadRow = table.querySelector("thead tr");
+    if (theadRow) {
+      const ths = Array.from(theadRow.children);
+      const actionIndexes = [];
+      ths.forEach((th, i) => {
+        if (/^a[çc][õo]es$/i.test((th.textContent || "").trim())) actionIndexes.push(i);
+      });
+      actionIndexes.slice(1).reverse().forEach((i) => ths[i].remove());
+    }
+    for (const tr of table.querySelectorAll("tbody tr")) {
+      const tds = Array.from(tr.children);
+      const actionTds = tds.filter((td) => td.querySelector("button") || td.hasAttribute("data-acoes-cell"));
+      if (actionTds.length > 1) {
+        actionTds.slice(0, -1).forEach((td) => td.remove());
+      }
+    }
   };
 
   const ensureTable = (card) => {
@@ -3621,6 +3628,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       tbody = document.createElement("tbody");
       table.appendChild(tbody);
     }
+    dedupeActionsColumns(table);
     return { table, tbody };
   };
 
@@ -3647,6 +3655,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     const { tbody } = ensureTable(card);
 
     tbody.innerHTML = "";
+    dedupeActionsColumns(tbody.closest("table"));
     for (const t of trips) {
       const vKey = String(t.veiculo_id || "").toLowerCase();
       const veicObj = veicMap.get(vKey);
