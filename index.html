@@ -3,6 +3,75 @@
 <html lang="pt-BR">
 
 <head>
+<!-- guard-real-supabase-auth -->
+<script>
+(() => {
+  if (window.__realSupabaseAuthHook) return;
+  window.__realSupabaseAuthHook = true;
+
+  const HOST = "aigtimkrxaguyvdegxnj.supabase.co";
+  const saveAuth = (ak, au) => {
+    if (!ak || typeof ak !== "string" || ak.includes("placeholder")) return;
+    const cleanAk = ak.trim();
+    const cleanAu = (au && typeof au === "string" && au.trim()) ? au.trim() : `Bearer ${cleanAk}`;
+    window.__VERIFIED_SB_AUTH__ = { apikey: cleanAk, Authorization: cleanAu };
+    try {
+      sessionStorage.setItem("__verified_sb_auth__", JSON.stringify(window.__VERIFIED_SB_AUTH__));
+    } catch (_) {}
+  };
+
+  // Restaura de sessionStorage se existir
+  try {
+    const cached = JSON.parse(sessionStorage.getItem("__verified_sb_auth__") || "null");
+    if (cached?.apikey) saveAuth(cached.apikey, cached.Authorization);
+  } catch (_) {}
+
+  // Intercepta XHR (caso o SDK do Supabase use XHR)
+  const origOpen = XMLHttpRequest.prototype.open;
+  const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
+  const origSend = XMLHttpRequest.prototype.send;
+
+  XMLHttpRequest.prototype.open = function(method, url, ...rest) {
+    this.__sbUrl = String(url || "");
+    this.__sbHeaders = {};
+    return origOpen.call(this, method, url, ...rest);
+  };
+  XMLHttpRequest.prototype.setRequestHeader = function(k, v) {
+    if (this.__sbHeaders) this.__sbHeaders[String(k).toLowerCase()] = String(v);
+    return origSetHeader.call(this, k, v);
+  };
+  XMLHttpRequest.prototype.send = function(body) {
+    this.addEventListener("load", () => {
+      if (this.__sbUrl.includes(HOST) && this.status >= 200 && this.status < 300) {
+        const ak = this.__sbHeaders?.apikey;
+        const au = this.__sbHeaders?.authorization;
+        if (ak) saveAuth(ak, au);
+      }
+    });
+    return origSend.call(this, body);
+  };
+
+  // Intercepta fetch para guardar headers de respostas 200 do Supabase
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : (input && input.url) || "";
+    let ak = "";
+    let au = "";
+    try {
+      const h = new Headers((init && init.headers) || (input && input.headers) || {});
+      ak = h.get("apikey") || "";
+      au = h.get("Authorization") || "";
+    } catch (_) {}
+
+    const res = await origFetch(input, init);
+    if (url.includes(HOST) && res.ok && ak) {
+      saveAuth(ak, au);
+    }
+    return res;
+  };
+})();
+</script>
+<!-- /guard-real-supabase-auth -->
 <!-- circuit-breaker-401 -->
 <script>
 (() => {
@@ -3543,7 +3612,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   };
 
   const getHeaders = () => {
-    let apikey = (capturedAuth && capturedAuth.apikey) || window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || localStorage.getItem("sb_publishable_key") || "";
+    const verified = window.__VERIFIED_SB_AUTH__ || (() => { try { return JSON.parse(sessionStorage.getItem("__verified_sb_auth__") || "null"); } catch (_) { return null; } })();
+    let apikey = (verified && verified.apikey) || (capturedAuth && capturedAuth.apikey) || "";
     if (!apikey) {
       const k = Object.keys(localStorage).find((x) => x.startsWith("sb_publishable_"));
       if (k) apikey = localStorage.getItem(k) || "";
@@ -3556,7 +3626,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
     } catch (_) {}
     if (!apikey) return null;
-    const auth = (capturedAuth && capturedAuth.Authorization) || (token ? `Bearer ${token}` : `Bearer ${apikey}`);
+    const auth = (verified && verified.Authorization) || (capturedAuth && capturedAuth.Authorization) || (token ? `Bearer ${token}` : `Bearer ${apikey}`);
     return {
       apikey,
       Authorization: auth,
