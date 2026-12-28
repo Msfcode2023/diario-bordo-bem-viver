@@ -3207,6 +3207,81 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-chegada-id-fix -->
+<!-- guard-historico-motorista-nome -->
+<script>
+(() => {
+  if (window.__historicoMotoristaNomeGuard) return;
+  window.__historicoMotoristaNomeGuard = true;
+
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  let nameMap = null;
+  let loading = null;
+
+  const loadNameMap = async () => {
+    if (nameMap) return nameMap;
+    if (loading) return loading;
+    loading = (async () => {
+      const map = new Map();
+      try {
+        const baseUrl = "https://aigtimkrxaguyvdegxnj.supabase.co";
+        const apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || "";
+        if (!apikey) return map;
+        let token = "";
+        try {
+          const k = Object.keys(localStorage).find((key) => /^sb-.*-auth-token$/.test(key));
+          const p = k ? JSON.parse(localStorage.getItem(k) || "null") : null;
+          token = p?.access_token || p?.currentSession?.access_token || "";
+        } catch (_) {}
+        const headers = { apikey, Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}` };
+        const [mRes, pRes] = await Promise.all([
+          fetch(`${baseUrl}/rest/v1/motoristas?select=id,nome_completo`, { headers }),
+          fetch(`${baseUrl}/rest/v1/perfis?select=id,nome_completo`, { headers })
+        ]);
+        const mRows = mRes.ok ? await mRes.json().catch(() => []) : [];
+        const pRows = pRes.ok ? await pRes.json().catch(() => []) : [];
+        for (const r of [...mRows, ...pRows]) {
+          if (r && r.id && r.nome_completo) map.set(String(r.id).toLowerCase(), String(r.nome_completo).trim());
+        }
+        if (map.size) nameMap = map;
+      } catch (_) {}
+      return map;
+    })().finally(() => { loading = null; });
+    return loading;
+  };
+
+  const replaceUuidCells = async () => {
+    const tables = Array.from(document.querySelectorAll("table"));
+    const histTable = tables.find((t) => /motorista/i.test(t.textContent || "") && /status/i.test(t.textContent || ""));
+    if (!histTable) return;
+    const headers = Array.from(histTable.querySelectorAll("thead th")).map((th) => (th.textContent || "").trim().toLowerCase());
+    const motIdx = headers.findIndex((h) => h.includes("motorista"));
+    if (motIdx < 0) return;
+
+    const map = await loadNameMap();
+    if (!map.size) return;
+
+    for (const tr of histTable.querySelectorAll("tbody tr")) {
+      const td = tr.children[motIdx];
+      if (!td) continue;
+      const txt = (td.textContent || "").trim().toLowerCase();
+      if (uuidRe.test(txt) && map.has(txt)) {
+        td.textContent = map.get(txt);
+      }
+    }
+  };
+
+  let timer = null;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(replaceUuidCells, 150);
+  };
+
+  document.addEventListener("DOMContentLoaded", schedule);
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<!-- /guard-historico-motorista-nome -->
 </body>
 
 </html>
