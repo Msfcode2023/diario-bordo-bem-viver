@@ -91,7 +91,8 @@
       });
     }
     const res = await baseFetch(input, init);
-    if (/\/rest\/v1\/(viagens|veiculos|motoristas|perfis)/.test(url) && (res.status === 401 || res.status === 403)) {
+    const methodSet = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
+    if (methodSet === "GET" && /\/rest\/v1\/(viagens|veiculos|motoristas|perfis)/.test(url) && (res.status === 401 || res.status === 403)) {
       blockedUntil.set(url, Date.now() + 60000);
     }
     return res;
@@ -3807,7 +3808,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         ev.stopPropagation();
         if (!t.id) return alert("ID da viagem não encontrado.");
         if (!confirm("Deseja realmente excluir este percurso?")) return;
-        const h = getHeaders();
+        const h = (window.__getCleanSbHeaders && window.__getCleanSbHeaders()) || getHeaders();
         if (!h) return alert("Sem credenciais do Supabase para excluir.");
         const res = await origFetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(t.id)}`, {
           method: "DELETE",
@@ -3834,7 +3835,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     e.stopImmediatePropagation();
     const id = document.getElementById("editViagemId").value;
     if (!id) return alert("ID da viagem não encontrado.");
-    const h = getHeaders();
+    const h = (window.__getCleanSbHeaders && window.__getCleanSbHeaders()) || getHeaders();
     if (!h) return alert("Sem credenciais do Supabase para salvar.");
     const kmSaidaRaw = document.getElementById("editKmSaida").value;
     const kmRetRaw = document.getElementById("editKmRetorno").value;
@@ -3864,7 +3865,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   const hydrateMetaAndRender = async (tripsFromFetch) => {
     await loadQrMap();
-    const h = getHeaders();
+    const h = (window.__getCleanSbHeaders && window.__getCleanSbHeaders()) || getHeaders();
     if (h && h.apikey && h.apikey.length > 20 && Date.now() > auxBlockedUntil) {
       try {
         const [vRes, mRes, pRes] = await Promise.all([
@@ -4056,7 +4057,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
     let trip = resolveTrip(tr);
     if (!trip?.id) {
-      const h = getHeaders();
+      const h = (window.__getCleanSbHeaders && window.__getCleanSbHeaders()) || getHeaders();
       if (h) {
         const r = await origFetch(`${BASE_URL}/rest/v1/viagens?select=*&order=saida_em.desc&limit=50`, { headers: h }).catch(() => null);
         if (r && r.ok) {
@@ -4077,7 +4078,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     if (label === "excluir") {
       if (!trip?.id) return alert("Não foi possível identificar o registro para excluir.");
       if (!confirm("Deseja realmente excluir este percurso?")) return;
-      const h = getHeaders();
+      const h = (window.__getCleanSbHeaders && window.__getCleanSbHeaders()) || getHeaders();
       if (!h) return alert("Sem credenciais do Supabase para excluir.");
       const res = await origFetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(trip.id)}`, {
         method: "DELETE",
@@ -4094,6 +4095,39 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-crud-delegation-fix -->
+<!-- guard-patch-delete-headers -->
+<script>
+(() => {
+  window.__getCleanSbHeaders = () => {
+    let v = window.__VERIFIED_SB_AUTH__ || null;
+    if (!v) {
+      try { v = JSON.parse(sessionStorage.getItem("__verified_sb_auth__") || "null"); } catch (_) {}
+    }
+    let ak = (v && v.apikey) || "";
+    let au = (v && v.Authorization) || "";
+
+    if (!ak) {
+      const candidates = [
+        localStorage.getItem("db_sb_key"),
+        localStorage.getItem("sb_publishable_key"),
+        ...Object.keys(localStorage)
+          .filter((k) => k.startsWith("sb_publishable_"))
+          .map((k) => localStorage.getItem(k))
+      ].filter(Boolean);
+      ak = candidates.find((c) => !c.includes("placeholder")) || "";
+    }
+    if (!ak) return null;
+    if (!au) au = `Bearer ${ak}`;
+    return {
+      apikey: ak,
+      Authorization: au,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    };
+  };
+})();
+</script>
+<!-- /guard-patch-delete-headers -->
 </body>
 
 </html>
