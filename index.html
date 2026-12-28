@@ -3303,7 +3303,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   const loadNames = async (hdrs) => {
     if (nameMapCache) return nameMapCache;
     const map = new Map(KNOWN_NAMES);
-    if (!hdrs) {
+    if (!hdrs || !hdrs.apikey) {
       nameMapCache = map;
       return map;
     }
@@ -3847,6 +3847,49 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-historico-auto-render -->
+<!-- guard-dedupe-acoes-final -->
+<style>
+  /* Garante que apenas uma coluna de acoes apareca na tabela do historico */
+  table thead tr th:nth-child(8) ~ th,
+  table tbody tr td:nth-child(8) ~ td {
+    display: none !important;
+  }
+</style>
+<script>
+(() => {
+  if (window.__dedupeAcoesFinal) return;
+  window.__dedupeAcoesFinal = true;
+
+  const cleanTable = () => {
+    for (const table of document.querySelectorAll("table")) {
+      const theadRow = table.querySelector("thead tr");
+      if (!theadRow) continue;
+      const ths = Array.from(theadRow.children);
+      const acoesIdx = ths.findIndex((th) => /^a[çc][õo]es$/i.test((th.textContent || "").trim()));
+      if (acoesIdx === -1) continue;
+
+      ths.slice(acoesIdx + 1).forEach((th) => th.remove());
+
+      for (const tr of table.querySelectorAll("tbody tr")) {
+        const tds = Array.from(tr.children);
+        if (tds.length > acoesIdx + 1) {
+          tds.slice(acoesIdx + 1).forEach((td) => td.remove());
+        }
+        const actionTds = tds.filter((td) => td.querySelector("button"));
+        if (actionTds.length > 1) {
+          actionTds.slice(0, -1).forEach((td) => td.remove());
+        }
+      }
+    }
+  };
+
+  cleanTable();
+  const obs = new MutationObserver(cleanTable);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(() => obs.disconnect(), 15000);
+})();
+</script>
+<!-- /guard-dedupe-acoes-final -->
 </body>
 
 </html>
