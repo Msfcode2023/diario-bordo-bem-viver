@@ -3890,6 +3890,140 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-dedupe-acoes-final -->
+<!-- guard-crud-delegation-fix -->
+<script>
+(() => {
+  if (window.__crudDelegationFix) return;
+  window.__crudDelegationFix = true;
+
+  const BASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
+  let tripsStore = [];
+
+  const getHeaders = () => {
+    let apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || localStorage.getItem("sb_publishable_key") || "";
+    if (!apikey) {
+      const k = Object.keys(localStorage).find((x) => x.startsWith("sb_publishable_"));
+      if (k) apikey = localStorage.getItem(k) || "";
+    }
+    let token = "";
+    try {
+      const k = Object.keys(localStorage).find((key) => /^sb-.*-auth-token$/.test(key));
+      const p = k ? JSON.parse(localStorage.getItem(k) || "null") : null;
+      token = p?.access_token || p?.currentSession?.access_token || "";
+      if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
+    } catch (_) {}
+    if (!apikey) return null;
+    return {
+      apikey,
+      Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}`,
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
+    };
+  };
+
+  const origFetch = window.fetch.bind(window);
+  window.fetch = async (input, init = {}) => {
+    const res = await origFetch(input, init);
+    try {
+      const url = typeof input === "string" ? input : input?.url || "";
+      const method = String(init?.method || input?.method || "GET").toUpperCase();
+      if (method === "GET" && url.includes("/rest/v1/viagens") && !url.includes("status=eq.em_andamento") && res.ok) {
+        res.clone().json().then((rows) => {
+          if (Array.isArray(rows) && rows.length) {
+            tripsStore = rows;
+            const table = Array.from(document.querySelectorAll("table")).find((t) => /motorista/i.test(t.textContent || "") && /status/i.test(t.textContent || ""));
+            if (table) {
+              Array.from(table.querySelectorAll("tbody tr")).forEach((tr, i) => {
+                if (!tr.dataset.tripId && rows[i]?.id) tr.dataset.tripId = String(rows[i].id);
+              });
+            }
+          }
+        }).catch(() => {});
+      }
+    } catch (_) {}
+    return res;
+  };
+
+  const resolveTrip = (tr) => {
+    if (!tr) return null;
+    const rows = Array.from(tr.parentElement?.children || []);
+    const idxRow = rows.indexOf(tr);
+    const byId = tr.dataset.tripId ? tripsStore.find((t) => String(t.id) === String(tr.dataset.tripId)) : null;
+    if (byId) return byId;
+
+    const text = (tr.textContent || "").toLowerCase();
+    const byMatch = tripsStore.find((t) => {
+      const dest = String(t.destino || t.finalidade || "").trim().toLowerCase();
+      const st = String(t.status || "").trim().toLowerCase();
+      return dest && text.includes(dest) && (!st || text.includes(st));
+    });
+    if (byMatch) return byMatch;
+    return tripsStore[idxRow] || (tr.dataset.tripId ? { id: tr.dataset.tripId } : null);
+  };
+
+  const openModal = (trip) => {
+    const backdrop = document.getElementById("modalEditViagemBackdrop");
+    if (!backdrop || !trip?.id) return false;
+    document.getElementById("editViagemId").value = trip.id;
+    document.getElementById("editDestino").value = trip.destino || trip.finalidade || "";
+    document.getElementById("editKmSaida").value = trip.km_saida ?? "";
+    document.getElementById("editKmRetorno").value = trip.km_retorno ?? "";
+    document.getElementById("editStatus").value = trip.status || "em_andamento";
+    backdrop.style.display = "flex";
+    return true;
+  };
+
+  document.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim().toLowerCase();
+    if (label !== "editar" && label !== "excluir") return;
+    const tr = btn.closest("tr");
+    if (!tr) return;
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    let trip = resolveTrip(tr);
+    if (!trip?.id) {
+      const h = getHeaders();
+      if (h) {
+        const r = await origFetch(`${BASE_URL}/rest/v1/viagens?select=*&order=saida_em.desc&limit=50`, { headers: h }).catch(() => null);
+        if (r && r.ok) {
+          const rows = await r.json().catch(() => []);
+          if (Array.isArray(rows) && rows.length) {
+            tripsStore = rows;
+            trip = resolveTrip(tr);
+          }
+        }
+      }
+    }
+
+    if (label === "editar") {
+      if (!openModal(trip)) alert("Não foi possível identificar o registro para editar.");
+      return;
+    }
+
+    if (label === "excluir") {
+      if (!trip?.id) return alert("Não foi possível identificar o registro para excluir.");
+      if (!confirm("Deseja realmente excluir este percurso?")) return;
+      const h = getHeaders();
+      if (!h) return alert("Sem credenciais do Supabase para excluir.");
+      const res = await origFetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(trip.id)}`, {
+        method: "DELETE",
+        headers: h
+      });
+      if (!res.ok) {
+        const errTxt = await res.text().catch(() => "");
+        return alert(`Erro ao excluir (${res.status}): ${errTxt}`);
+      }
+      tripsStore = tripsStore.filter((x) => String(x.id) !== String(trip.id));
+      tr.remove();
+    }
+  }, true);
+})();
+</script>
+<!-- /guard-crud-delegation-fix -->
 </body>
 
 </html>
