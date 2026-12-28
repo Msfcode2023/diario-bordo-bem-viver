@@ -4354,11 +4354,11 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         <h3>Login Administrativo</h3>
         <button type="button" class="fp-close" aria-label="Fechar">×</button>
       </div>
-      <form id="fleetpulseAdminForm">
+      <form id="fleetpulseAdminForm" autocomplete="off">
         <label for="fpAdminUser">Usuário</label>
-        <input id="fpAdminUser" type="text" autocomplete="username" value="admin" />
+        <input id="fpAdminUser" type="text" name="fp_admin_u" autocomplete="off" spellcheck="false" data-lpignore="true" value="admin" />
         <label for="fpAdminPass">Senha</label>
-        <input id="fpAdminPass" type="password" autocomplete="current-password" placeholder="Digite a senha" />
+        <input id="fpAdminPass" type="password" name="fp_admin_p" autocomplete="new-password" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Digite a senha" />
         <div class="fp-err" id="fpAdminErr"></div>
         <button type="submit">Entrar</button>
       </form>
