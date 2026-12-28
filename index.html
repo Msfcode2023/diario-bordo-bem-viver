@@ -3413,7 +3413,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       token = p?.access_token || p?.currentSession?.access_token || "";
       if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
     } catch (_) {}
-    if (!apikey) return null;
+    return null;
     return {
       apikey,
       Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}`,
@@ -3525,8 +3525,21 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     const names = await loadNames();
     await loadTripsMeta();
 
-    const tripIds = [...tripsCache.keys()];
+    const tripList = [...tripsCache.values()];
+    const matchTripForRow = (tr, idxRow) => {
+      const cells = Array.from(tr.children).map((c) => (c.textContent || "").trim());
+      const rowText = cells.join(" ").toLowerCase();
+      const byStatusAndDest = tripList.find((t) => {
+        const dest = String(t.destino || t.finalidade || "").trim().toLowerCase();
+        const st = String(t.status || "").trim().toLowerCase();
+        return dest && rowText.includes(dest) && (!st || rowText.includes(st));
+      });
+      if (byStatusAndDest) return byStatusAndDest;
+      return tripList[idxRow] || null;
+    };
     for (const [idxRow, tr] of Array.from(histTable.querySelectorAll("tbody tr")).entries()) {
+      const matchedTrip = matchTripForRow(tr, idxRow);
+      const tripId = matchedTrip ? matchedTrip.id : null;
       if (motIdx >= 0 && tr.children[motIdx]) {
         const td = tr.children[motIdx];
         const rawTxt = (td.textContent || "").trim();
@@ -3534,7 +3547,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         if (names.has(low)) {
           td.textContent = names.get(low);
         } else if (uuidRe.test(low)) {
-          const trip = tripsCache.get(tripIds[idxRow]);
+          const trip = matchedTrip;
           const resolved = (trip && (names.get(String(trip.motorista_id || "").toLowerCase()) || (trip.motorista_id ? null : names.get(String(trip.condutor_id || "").toLowerCase())))) || rawTxt;
           td.textContent = resolved;
         }
@@ -3550,7 +3563,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         btnEdit.className = "crud-btn";
         btnEdit.textContent = "Editar";
         btnEdit.disabled = false;
-        btnEdit.addEventListener("click", () => openEditModal(tripsCache.get(tripId)));
+        btnEdit.addEventListener("click", () => openEditModal(matchedTrip || tripsCache.get(tripId)));
 
         const btnDel = document.createElement("button");
         btnDel.type = "button";
