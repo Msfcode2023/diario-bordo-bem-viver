@@ -2886,6 +2886,23 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     }
   })();
 </script>
+<!-- fix-vg-motorista-label -->
+<script>
+(() => {
+  const syncDriverPlaceholder = () => {
+    const mot = document.querySelector("#vgMotorista");
+    if (!mot || !mot.options || !mot.options.length) return;
+    if (/selecione o ve[ií]culo/i.test(mot.options[0].textContent || "")) {
+      mot.options[0].textContent = "Selecione o motorista";
+    }
+  };
+  document.addEventListener("DOMContentLoaded", syncDriverPlaceholder);
+  new MutationObserver(syncDriverPlaceholder).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  setTimeout(syncDriverPlaceholder, 250);
+  setTimeout(syncDriverPlaceholder, 1000);
+})();
+</script>
+
 </body>
 
 </html>
