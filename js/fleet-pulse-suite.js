@@ -107,7 +107,7 @@ function renderTripEntryForms(container) {
   wrap.innerHTML = `
     <form id="formTripDeparture" style="border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:16px;display:grid;gap:10px;">
       <strong>Registrar Saída de Viagem</strong>
-      <label>Veículo <select name="veiculo_codigo" required></select></label>
+      <label style="display:none" aria-hidden="true">Veículo <select name="veiculo_codigo"></select></label>
       <label>Condutor <input type="text" name="condutor_nome" placeholder="Nome do condutor" required /></label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
         <label>Saída (data/hora) <input type="datetime-local" name="saida_em" required /></label>
