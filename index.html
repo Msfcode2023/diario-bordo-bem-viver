@@ -4924,6 +4924,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-patch-uuid-fix -->
+
 <!-- guard-export-pdf -->
 <script>
 (() => {
@@ -4961,7 +4962,10 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   const buildCleanTableHtml = (table) => {
     if (!table) {
-      return `<p style="padding:16px;color:#475569;">Nenhum registo disponível para exportar.</p>`;
+      return {
+        html: '<p style="padding:16px;color:#475569;">Nenhum registo disponível para exportar.</p>',
+        stats: { total: 0, concluida: 0, aberto: 0 }
+      };
     }
     const clone = table.cloneNode(true);
     const headerCells = Array.from(clone.querySelectorAll("thead tr th"));
@@ -4969,9 +4973,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
     clone.querySelectorAll("tr").forEach((tr) => {
       const cells = Array.from(tr.children);
-      if (actionIdx >= 0 && cells[actionIdx]) {
-        cells[actionIdx].remove();
-      }
+      if (actionIdx >= 0 && cells[actionIdx]) cells[actionIdx].remove();
       tr.querySelectorAll("button, input, select, textarea").forEach((el) => el.remove());
     });
 
@@ -4980,19 +4982,13 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       return txt && !/nenhuma viagem registrada/i.test(txt);
     });
 
-    let total = rows.length;
-    let concluida = 0;
-    let aberto = 0;
+    let concluida = 0, aberto = 0;
     for (const tr of rows) {
       const txt = (tr.textContent || "").toLowerCase();
       if (txt.includes("concluida") || txt.includes("concluída")) concluida += 1;
       else if (txt.includes("em aberto") || txt.includes("em_andamento")) aberto += 1;
     }
-
-    return {
-      html: clone.outerHTML,
-      stats: { total, concluida, aberto }
-    };
+    return { html: clone.outerHTML, stats: { total: rows.length, concluida, aberto } };
   };
 
   const exportPdf = () => {
@@ -5000,141 +4996,73 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     const nowStr = new Date().toLocaleString("pt-BR");
     const stamp = new Date().toISOString().slice(0, 10);
     const logoUrl = resolveFaviconUrl();
-    const table = findBestTable();
-    const built = buildCleanTableHtml(table);
-    const stats = built.stats || { total: 0, concluida: 0, aberto: 0 };
-    const tableHtml = built.html || "";
+    const { html: tableHtml, stats } = buildCleanTableHtml(findBestTable());
 
     const win = window.open("", "_blank", "width=1024,height=768");
-    if (!win) {
-      window.print();
-      return;
-    }
+    if (!win) { window.print(); return; }
 
-    const docHtml = `<!doctype html>
-<html lang="pt-PT">
-<head>
-  <meta charset="utf-8" />
-  <title>relatorio-bem-viver-${stamp}</title>
-  <style>
-    @page { size: A4 portrait; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: "Segoe UI", Arial, sans-serif;
-      color: #0f172a;
-      background: #ffffff;
-    }
-    .header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 14px 18px;
-      border: 1px solid #cbd5e1;
-      border-left: 6px solid #0284c7;
-      border-radius: 10px;
-      background: #f8fafc;
-      margin-bottom: 14px;
-    }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .logo {
-      width: 48px; height: 48px; object-fit: contain;
-      border-radius: 10px; border: 1px solid #e2e8f0;
-      background: #ffffff; padding: 5px;
-    }
-    .title { font-size: 18px; font-weight: 700; color: #0f172a; }
-    .subtitle { font-size: 12px; color: #475569; margin-top: 2px; }
-    .meta { text-align: right; font-size: 11.5px; color: #334155; line-height: 1.5; }
-    .kpis {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .kpi {
-      border: 1px solid #cbd5e1;
-      border-radius: 10px;
-      padding: 10px 14px;
-      background: #ffffff;
-    }
-    .kpi-label { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
-    .kpi-val { font-size: 20px; font-weight: 700; color: #0f172a; margin-top: 3px; }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 11.5px;
-    }
-    thead { display: table-header-group; }
-    tr { break-inside: avoid; page-break-inside: avoid; }
-    th {
-      background: #0f172a;
-      color: #ffffff;
-      text-align: left;
-      padding: 9px 10px;
-      border: 1px solid #0f172a;
-      font-weight: 600;
-    }
-    td {
-      padding: 8px 10px;
-      border: 1px solid #cbd5e1;
-      color: #0f172a;
-      vertical-align: top;
-    }
-    tbody tr:nth-child(even) td { background: #f8fafc; }
-    .footer {
-      margin-top: 16px;
-      padding-top: 10px;
-      border-top: 1px solid #cbd5e1;
-      display: flex;
-      justify-content: space-between;
-      font-size: 10.5px;
-      color: #64748b;
-    }
-    @media print {
-      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <div class="brand">
-      <img class="logo" src="${logoUrl}" alt="Logo" onerror="this.style.display='none'" />
-      <div>
-        <div class="title">Bem Viver • Fleet Pulse</div>
-        <div class="subtitle">Relatório de ${secName} • CNPJ 43.443.549/0001-63</div>
-      </div>
-    </div>
-    <div class="meta">
-      <div><strong>Emissão:</strong> ${nowStr}</div>
-      <div><strong>Documento:</strong> Diário de Bordo</div>
-    </div>
-  </div>
+    const docHtml = [
+      "<!doctype html><html lang='pt-PT'><head><meta charset='utf-8'/>",
+      "<title>relatorio-bem-viver-" + stamp + "</title>",
+      "<style>",
+      "@page{size:A4 portrait;margin:14mm;}*{box-sizing:border-box;}",
+      "body{margin:0;font-family:'Segoe UI',Arial,sans-serif;color:#0f172a;background:#fff;}",
+      ".header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;border:1px solid #cbd5e1;border-left:6px solid #0284c7;border-radius:10px;background:#f8fafc;margin-bottom:14px;}",
+      ".brand{display:flex;align-items:center;gap:14px;}.logo{width:48px;height:48px;object-fit:contain;border-radius:10px;border:1px solid #e2e8f0;background:#fff;padding:5px;}",
+      ".title{font-size:18px;font-weight:700;}.subtitle{font-size:12px;color:#475569;margin-top:2px;}",
+      ".meta{text-align:right;font-size:11.5px;color:#334155;line-height:1.5;}",
+      ".kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px;}",
+      ".kpi{border:1px solid #cbd5e1;border-radius:10px;padding:10px 14px;background:#fff;}",
+      ".kpi-label{font-size:10.5px;text-transform:uppercase;color:#64748b;}.kpi-val{font-size:20px;font-weight:700;margin-top:3px;}",
+      "table{width:100%;border-collapse:collapse;font-size:11.5px;}thead{display:table-header-group;}tr{break-inside:avoid;}",
+      "th{background:#0f172a;color:#fff;text-align:left;padding:9px 10px;border:1px solid #0f172a;}",
+      "td{padding:8px 10px;border:1px solid #cbd5e1;vertical-align:top;}tbody tr:nth-child(even) td{background:#f8fafc;}",
+      ".footer{margin-top:16px;padding-top:10px;border-top:1px solid #cbd5e1;display:flex;justify-content:space-between;font-size:10.5px;color:#64748b;}",
+      "</style></head><body>",
+      "<div class='header'><div class='brand'><img class='logo' id='fpLogo' src='" + logoUrl + "' alt='Logo'/>",
+      "<div><div class='title'>Bem Viver • Fleet Pulse</div><div class='subtitle'>Relatório de " + secName + " • CNPJ 43.443.549/0001-63</div></div></div>",
+      "<div class='meta'><div><strong>Emissão:</strong> " + nowStr + "</div><div><strong>Documento:</strong> Diário de Bordo</div></div></div>",
+      "<div class='kpis'>",
+      "<div class='kpi'><div class='kpi-label'>Registros exibidos</div><div class='kpi-val'>" + stats.total + "</div></div>",
+      "<div class='kpi'><div class='kpi-label'>Em aberto / andamento</div><div class='kpi-val'>" + stats.aberto + "</div></div>",
+      "<div class='kpi'><div class='kpi-label'>Concluídas</div><div class='kpi-val'>" + stats.concluida + "</div></div>",
+      "</div>",
+      tableHtml,
+      "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
+      "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
+      "</body></html>"
+    ].join("");
 
-  <div class="kpis">
-    <div class="kpi"><div class="kpi-label">Registros exibidos</div><div class="kpi-val">${stats.total}</div></div>
-    <div class="kpi"><div class="kpi-label">Em aberto / andamento</div><div class="kpi-val">${stats.aberto}</div></div>
-    <div class="kpi"><div class="kpi-label">Concluídas</div><div class="kpi-val">${stats.concluida}</div></div>
-  </div>
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
+  };
 
-  ${tableHtml}
-
-  <div class="footer">
-    <span>Bem Viver • Fleet Pulse</span>
-    <span>Gerado em ${nowStr}</span>
-  </div>
-
-  <script>
-    const go = () => { setTimeout(() => { window.print(); }, 200); };
-    const img = document.querySelector("img.logo");
-    if (img && !img.complete) {
-      img.addEventListener("load", go, { once: true });
-      img.addEventListener("error", go, { once: true });
-      setTimeout(go, 600);
+  const mountPdfButton = () => {
+    if (document.getElementById("btnExportPdf")) return;
+    const csvBtn = Array.from(document.querySelectorAll("button, a")).find(
+      (el) => /^csv$/i.test((el.textContent || "").trim())
+    );
+    const btn = document.createElement("button");
+    btn.id = "btnExportPdf";
+    btn.type = "button";
+    btn.textContent = "PDF";
+    btn.className = (csvBtn && csvBtn.className) || "crud-btn";
+    if (csvBtn) {
+      btn.style.marginLeft = "6px";
+      csvBtn.insertAdjacentElement("afterend", btn);
     } else {
-      go();
+      (document.querySelector("header") || document.body).appendChild(btn);
     }
-  <\/script>
+    btn.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); exportPdf(); });
+  };
+
+  document.addEventListener("DOMContentLoaded", mountPdfButton);
+  setTimeout(mountPdfButton, 400);
+  setTimeout(mountPdfButton, 1500);
+})();
+</script>
+<!-- /guard-export-pdf -->
 <!-- guard-brasilia-datetime-lock -->
 <script>
 (() => {
@@ -5142,70 +5070,45 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   window.__brasiliaDateLock = true;
 
   const TZ = "America/Sao_Paulo";
-
   const getBrtParts = (date = new Date()) => {
     const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone: TZ,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false
+      timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
     }).formatToParts(date);
     const map = {};
-    for (const pt of parts) {
-      if (pt.type !== "literal") map[pt.type] = pt.value;
-    }
+    for (const pt of parts) if (pt.type !== "literal") map[pt.type] = pt.value;
     return map;
   };
-
   const getBrtInputValue = (date = new Date()) => {
     const m = getBrtParts(date);
-    return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}`;
+    return m.year + "-" + m.month + "-" + m.day + "T" + m.hour + ":" + m.minute;
   };
-
   const getBrtIsoOffset = (date = new Date()) => {
     const m = getBrtParts(date);
-    return `${m.year}-${m.month}-${m.day}T${m.hour}:${m.minute}:${m.second}-03:00`;
+    return m.year + "-" + m.month + "-" + m.day + "T" + m.hour + ":" + m.minute + ":" + m.second + "-03:00";
   };
-
-  const findDateTimeInputs = () => {
-    const inputs = Array.from(document.querySelectorAll('input[type="datetime-local"]'));
-    return inputs.filter((inp) => {
-      const ctx = (
-        (inp.id || "") + " " +
-        (inp.name || "") + " " +
-        (inp.closest("form,section,div")?.textContent || "")
-      ).toLowerCase();
-      return /sa[íi]da|chegada|retorno|percurso|viagem/.test(ctx);
-    });
-  };
-
+  const findDateTimeInputs = () => Array.from(document.querySelectorAll('input[type="datetime-local"]')).filter((inp) => {
+    const ctx = ((inp.id || "") + " " + (inp.name || "") + " " + (inp.closest("form,section,div")?.textContent || "")).toLowerCase();
+    return /sa[íi]da|chegada|retorno|percurso|viagem/.test(ctx);
+  });
   const lockInputs = (forceValue = false) => {
     const nowInputVal = getBrtInputValue();
     for (const inp of findDateTimeInputs()) {
       const isArrival = /chegada|retorno/.test(((inp.id || "") + " " + (inp.name || "")).toLowerCase());
-      if (forceValue || !inp.dataset.brtLocked || (isArrival && !inp.value)) {
-        inp.value = nowInputVal;
-      }
+      if (forceValue || !inp.dataset.brtLocked || (isArrival && !inp.value)) inp.value = nowInputVal;
       inp.readOnly = true;
       inp.setAttribute("aria-readonly", "true");
       inp.dataset.brtLocked = "1";
       inp.style.pointerEvents = "none";
       inp.style.opacity = "0.92";
-      inp.title = "Preenchido e travado automaticamente no horário de Brasília (BRT)";
       inp.dispatchEvent(new Event("input", { bubbles: true }));
       inp.dispatchEvent(new Event("change", { bubbles: true }));
     }
   };
-
   const origFetch = window.fetch.bind(window);
   window.fetch = async (input, init = {}) => {
     const urlStr = typeof input === "string" ? input : (input && input.url) || "";
     const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
-
     if (urlStr.includes("/rest/v1/viagens") && (method === "POST" || method === "PATCH") && init && typeof init.body === "string") {
       try {
         const parsed = JSON.parse(init.body);
@@ -5223,79 +5126,30 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         init = Object.assign({}, init, { body: JSON.stringify(parsed) });
       } catch (_) {}
     }
-
     return origFetch(input, init);
   };
-
   const start = () => {
     lockInputs(true);
     setInterval(() => {
       const active = document.activeElement;
-      const inputs = findDateTimeInputs();
-      // Atualiza saída enquanto o formulário estiver vazio/ocioso e mantém chegada sincronizada
-      for (const inp of inputs) {
+      for (const inp of findDateTimeInputs()) {
         if (active === inp) continue;
         const isArrival = /chegada|retorno/.test(((inp.id || "") + " " + (inp.name || "")).toLowerCase());
-        if (!inp.value || isArrival) {
-          inp.value = getBrtInputValue();
-        }
+        if (!inp.value || isArrival) inp.value = getBrtInputValue();
         inp.readOnly = true;
         inp.style.pointerEvents = "none";
       }
     }, 15000);
   };
-
   document.addEventListener("DOMContentLoaded", () => {
     start();
-    if (document.body) {
-      new MutationObserver(() => lockInputs(false)).observe(document.body, { childList: true, subtree: true });
-    }
+    if (document.body) new MutationObserver(() => lockInputs(false)).observe(document.body, { childList: true, subtree: true });
   });
   setTimeout(start, 400);
   setTimeout(start, 1500);
 })();
 </script>
 <!-- /guard-brasilia-datetime-lock -->
-</body>
-</html>`;
-
-    win.document.open();
-    win.document.write(docHtml);
-    win.document.close();
-  };
-
-  const mountPdfButton = () => {
-    if (document.getElementById("btnExportPdf")) return;
-    const csvBtn = Array.from(document.querySelectorAll("button, a")).find(
-      (el) => /^csv$/i.test((el.textContent || "").trim())
-    );
-    const btn = document.createElement("button");
-    btn.id = "btnExportPdf";
-    btn.type = "button";
-    btn.textContent = "PDF";
-    btn.title = "Exportar relatório limpo em PDF";
-    if (csvBtn) {
-      btn.className = csvBtn.className || "crud-btn";
-      btn.style.marginLeft = "6px";
-      csvBtn.insertAdjacentElement("afterend", btn);
-    } else {
-      const header = document.querySelector("header") || document.body;
-      btn.className = "crud-btn";
-      header.appendChild(btn);
-    }
-    btn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      exportPdf();
-    });
-  };
-
-  document.addEventListener("DOMContentLoaded", mountPdfButton);
-  setTimeout(mountPdfButton, 400);
-  setTimeout(mountPdfButton, 1500);
-})();
-</script>
-<!-- /guard-export-pdf -->
 </body>
 
 </html>
