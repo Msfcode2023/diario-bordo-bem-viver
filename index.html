@@ -2981,6 +2981,42 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || "").trim());
   const origFetch = window.fetch.bind(window);
 
+  // Helper: resolve placa/codigo_qr para UUID em GET/PATCH de viagens em andamento
+  const resolveVeiculoUuidInUrl = async (urlStr, init, origFetch, isUuid) => {
+    const u = new URL(urlStr);
+    const veq = u.searchParams.get("veiculo_id");
+    if (!veq || !veq.startsWith("eq.")) return urlStr;
+    const rawVal = veq.slice(3).trim();
+    if (!rawVal || isUuid(rawVal)) return urlStr;
+
+    const h = new Headers(init?.headers || {});
+    const apikey = h.get("apikey") || window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || "";
+    const tokenKey = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+    let token = "";
+    try {
+      const parsed = tokenKey ? JSON.parse(localStorage.getItem(tokenKey) || "null") : null;
+      token = parsed?.access_token || parsed?.currentSession?.access_token || "";
+    } catch (_) {}
+    const auth = h.get("Authorization") || (token ? `Bearer ${token}` : (apikey ? `Bearer ${apikey}` : ""));
+    if (!apikey) return urlStr;
+
+    const res = await origFetch(`${u.origin}/rest/v1/veiculos?select=id,codigo_qr,placa`, {
+      headers: { apikey, Authorization: auth }
+    });
+    if (!res.ok) return urlStr;
+    const rows = await res.json().catch(() => []);
+    const target = rawVal.split(" ")[0].toUpperCase();
+    const match = rows.find((v) =>
+      String(v.codigo_qr || "").trim().toUpperCase() === target ||
+      String(v.placa || "").trim().toUpperCase() === target
+    );
+    if (!match?.id) return urlStr;
+
+    u.searchParams.set("veiculo_id", `eq.${match.id}`);
+    return u.toString();
+  };
+
+
   const readStoredToken = () => {
     try {
       const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
@@ -3014,6 +3050,10 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     try {
       const urlStr = typeof input === "string" ? input : input?.url || "";
       const method = (init?.method || "GET").toUpperCase();
+      if (urlStr.includes("/rest/v1/viagens") && (method === "GET" || method === "PATCH")) {
+        input = await resolveVeiculoUuidInUrl(urlStr, init, origFetch, isUuid);
+        urlStr = typeof input === "string" ? input : input?.url || urlStr;
+      }
       if (urlStr.includes("/rest/v1/viagens") && method === "POST" && init?.body) {
         const u = new URL(urlStr);
         const baseUrl = `${u.origin}`;
