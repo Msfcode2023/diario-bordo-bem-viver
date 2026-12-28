@@ -4302,8 +4302,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 </style>
 <script>
 (() => {
-  if (window.__admin123123ModalV4) return;
-  window.__admin123123ModalV4 = true;
+  if (window.__admin123123ModalV5) return;
+  window.__admin123123ModalV5 = true;
 
   const ADMIN_USER = "admin";
   const ADMIN_PASS = "123123";
@@ -4324,7 +4324,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       if (/^modo consulta/i.test(txt) && logged) el.textContent = "Admin: admin";
       if (/^entrar \(admin\)$/i.test(txt) && logged) el.textContent = "Sair";
     });
-    document.querySelectorAll(".crud-btn, [data-admin-only], .admin-only").forEach((el) => {
+    document.querySelectorAll(".crud-btn, [data-admin-only], .admin-only, button[type='submit']").forEach((el) => {
+      if (el.closest("#fleetpulseAdminOverlay")) return;
       el.style.display = "";
       el.removeAttribute("disabled");
     });
@@ -4343,6 +4344,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       }
     } catch (_) {}
     window.__FLEET_IS_ADMIN__ = !!active;
+    window.dispatchEvent(new CustomEvent("fleetpulse:admin-change", { detail: { active: !!active } }));
     updateHeaderBadge();
   };
 
@@ -4352,41 +4354,65 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         <h3>Login Administrativo</h3>
         <button type="button" class="fp-close" aria-label="Fechar">×</button>
       </div>
-      <form id="fleetpulseAdminForm" autocomplete="off">
+      <form id="fleetpulseAdminForm">
         <label for="fpAdminUser">Usuário</label>
-        <input id="fpAdminUser" type="text" name="fp_admin_u" autocomplete="off" spellcheck="false" data-lpignore="true" value="admin" />
+        <input id="fpAdminUser" type="text" autocomplete="username" value="admin" />
         <label for="fpAdminPass">Senha</label>
-        <input id="fpAdminPass" type="password" name="fp_admin_p" autocomplete="new-password" spellcheck="false" data-lpignore="true" data-1p-ignore="true" placeholder="Digite a senha" />
+        <input id="fpAdminPass" type="password" autocomplete="current-password" placeholder="Digite a senha" />
         <div class="fp-err" id="fpAdminErr"></div>
         <button type="submit">Entrar</button>
       </form>
     </div>
   `;
 
+  const closeOverlay = () => {
+    const overlay = document.getElementById("fleetpulseAdminOverlay");
+    if (overlay) overlay.classList.remove("open");
+    document.querySelectorAll("div, section, dialog").forEach((el) => {
+      if (el.id === "fleetpulseAdminOverlay" || el.closest("#fleetpulseAdminOverlay")) return;
+      const txt = (el.textContent || "").trim();
+      if (txt.includes("Login Administrativo") && txt.length < 400) {
+        el.style.setProperty("display", "none", "important");
+      }
+    });
+  };
+
+  const attemptLogin = (overlay) => {
+    const u = (overlay.querySelector("#fpAdminUser")?.value || "").trim();
+    const p = (overlay.querySelector("#fpAdminPass")?.value || "").trim();
+    const err = overlay.querySelector("#fpAdminErr");
+    if (u === ADMIN_USER && p === ADMIN_PASS) {
+      setAdminLogged(true);
+      if (err) err.textContent = "";
+      closeOverlay();
+      return true;
+    }
+    if (err) err.textContent = "Usuário ou senha inválidos.";
+    return false;
+  };
+
   const bindOverlayEvents = (overlay) => {
     if (overlay.dataset.bound === "1") return;
     overlay.dataset.bound = "1";
 
-    const close = () => overlay.classList.remove("open");
     overlay.addEventListener("click", (ev) => {
-      if (ev.target === overlay || ev.target.closest(".fp-close")) close();
-    });
+      if (ev.target === overlay || ev.target.closest(".fp-close")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeOverlay();
+        return;
+      }
+      if (ev.target.closest("#fleetpulseAdminForm button[type='submit']")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        attemptLogin(overlay);
+      }
+    }, true);
 
     overlay.addEventListener("submit", (ev) => {
-      const form = ev.target.closest("#fleetpulseAdminForm");
-      if (!form) return;
       ev.preventDefault();
-      ev.stopImmediatePropagation();
-      const u = (overlay.querySelector("#fpAdminUser")?.value || "").trim();
-      const p = (overlay.querySelector("#fpAdminPass")?.value || "").trim();
-      const err = overlay.querySelector("#fpAdminErr");
-      if (u === ADMIN_USER && p === ADMIN_PASS) {
-        setAdminLogged(true);
-        if (err) err.textContent = "";
-        close();
-      } else if (err) {
-        err.textContent = "Usuário ou senha inválidos.";
-      }
+      ev.stopPropagation();
+      attemptLogin(overlay);
     }, true);
   };
 
@@ -4406,11 +4432,21 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   const openOverlay = () => {
     const overlay = ensureOverlay();
+    const userInput = overlay.querySelector("#fpAdminUser");
+    const passInput = overlay.querySelector("#fpAdminPass");
+    const errEl = overlay.querySelector("#fpAdminErr");
+    if (userInput && !userInput.value) userInput.value = ADMIN_USER;
+    if (passInput) passInput.value = "";
+    if (errEl) errEl.textContent = "";
     overlay.classList.add("open");
-    setTimeout(() => overlay.querySelector("#fpAdminPass")?.focus(), 40);
+    setTimeout(() => passInput?.focus(), 40);
   };
 
   const hideNativeBrokenLogin = () => {
+    if (isAdminLogged()) {
+      closeOverlay();
+      return;
+    }
     let foundNative = false;
     document.querySelectorAll("div, section, dialog").forEach((el) => {
       if (el.id === "fleetpulseAdminOverlay" || el.closest("#fleetpulseAdminOverlay")) return;
@@ -4423,7 +4459,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         }
       }
     });
-    if (foundNative) openOverlay();
+    const overlay = document.getElementById("fleetpulseAdminOverlay");
+    if (foundNative && (!overlay || !overlay.classList.contains("open"))) openOverlay();
   };
 
   document.addEventListener("click", (ev) => {
