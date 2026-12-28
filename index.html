@@ -2890,7 +2890,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 <script>
 (() => {
   const syncDriverPlaceholder = () => {
-    const mot = document.querySelector("#vgMotorista");
+    const mot = document.querySelector("#vgMotoristaSaida");
     if (!mot || !mot.options || !mot.options.length) return;
     if (/selecione o ve[ií]culo/i.test(mot.options[0].textContent || "")) {
       mot.options[0].textContent = "Selecione o motorista";
@@ -2900,6 +2900,23 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   new MutationObserver(syncDriverPlaceholder).observe(document.body || document.documentElement, { childList: true, subtree: true });
   setTimeout(syncDriverPlaceholder, 250);
   setTimeout(syncDriverPlaceholder, 1000);
+})();
+</script>
+
+<!-- fix-vg-motorista-saida-label -->
+<script>
+(() => {
+  const syncDriverSaida = () => {
+    const mot = document.querySelector("#vgMotoristaSaida");
+    if (!mot || !mot.options || !mot.options.length) return;
+    if (/selecione o ve[ií]culo/i.test(mot.options[0].textContent || "")) {
+      mot.options[0].textContent = "Selecione o motorista";
+    }
+  };
+  document.addEventListener("DOMContentLoaded", syncDriverSaida);
+  new MutationObserver(syncDriverSaida).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  setTimeout(syncDriverSaida, 200);
+  setTimeout(syncDriverSaida, 1000);
 })();
 </script>
 
