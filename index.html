@@ -3138,14 +3138,11 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 <!-- guard-ui-auth-historico-crud -->
 <style>
-  /* Oculta campos de e-mail, senha e botões Entrar/Criar na barra superior */
   input[type="password"],
   input[autocomplete="current-password"],
   input[placeholder*="senha" i],
   input[placeholder*="e-mail" i],
-  input[type="email"] {
-    display: none !important;
-  }
+  input[type="email"],
   .auth-login-box,
   [data-auth-form],
   .login-controls {
@@ -3223,8 +3220,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
 <script>
 (() => {
-  if (window.__uiAuthHistoricoCrudInstalled) return;
-  window.__uiAuthHistoricoCrudInstalled = true;
+  if (window.__uiAuthHistoricoCrudV2) return;
+  window.__uiAuthHistoricoCrudV2 = true;
 
   const BASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
   const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -3235,19 +3232,15 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   ]);
 
   const hideAuthInputs = () => {
-    const btns = Array.from(document.querySelectorAll("button, a"));
-    for (const el of btns) {
+    for (const el of document.querySelectorAll("button, a")) {
       const t = (el.textContent || "").trim().toLowerCase();
       if (t === "entrar" || t === "criar") {
         el.style.display = "none";
         const parent = el.parentElement;
         if (parent) {
-          const inputs = parent.querySelectorAll("input");
-          const hasPassOrEmail = Array.from(inputs).some((i) =>
-            i.type === "password" || i.type === "email" || /senha|e-?mail/i.test(i.placeholder || "")
-          );
-          if (hasPassOrEmail) {
-            for (const i of inputs) i.style.display = "none";
+          const inputs = Array.from(parent.querySelectorAll("input"));
+          if (inputs.some((i) => i.type === "password" || i.type === "email" || /senha|e-?mail/i.test(i.placeholder || ""))) {
+            inputs.forEach((i) => { i.style.display = "none"; });
           }
         }
       }
@@ -3267,7 +3260,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       token = p?.access_token || p?.currentSession?.access_token || "";
       if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
     } catch (_) {}
-    return null;
+    if (!apikey) return null;
     return {
       apikey,
       Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}`,
@@ -3277,45 +3270,51 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   };
 
   let nameMapCache = null;
-  const loadNames = async () => {
+  let tripsListCache = [];
+  let running = false;
+
+  const loadNames = async (hdrs) => {
     if (nameMapCache) return nameMapCache;
     const map = new Map(KNOWN_NAMES);
-    const hdrs = getApiHeaders();
-    if (hdrs) {
-      try {
-        const [mRes, pRes] = await Promise.all([
-          fetch(`${BASE_URL}/rest/v1/motoristas?select=id,nome_completo`, { headers: hdrs }),
-          fetch(`${BASE_URL}/rest/v1/perfis?select=id,nome_completo`, { headers: hdrs })
-        ]);
-        const mRows = mRes.ok ? await mRes.json().catch(() => []) : [];
-        const pRows = pRes.ok ? await pRes.json().catch(() => []) : [];
-        for (const r of [...mRows, ...pRows]) {
-          if (r?.id && r?.nome_completo) map.set(String(r.id).toLowerCase(), String(r.nome_completo).trim());
-        }
-      } catch (_) {}
+    if (!hdrs) {
+      nameMapCache = map;
+      return map;
     }
+    try {
+      const [mRes, pRes] = await Promise.all([
+        fetch(`${BASE_URL}/rest/v1/motoristas?select=id,nome_completo`, { headers: hdrs }),
+        fetch(`${BASE_URL}/rest/v1/perfis?select=id,nome_completo`, { headers: hdrs })
+      ]);
+      const mRows = mRes.ok ? await mRes.json().catch(() => []) : [];
+      const pRows = pRes.ok ? await pRes.json().catch(() => []) : [];
+      for (const r of [...mRows, ...pRows]) {
+        if (r?.id && r?.nome_completo) {
+          map.set(String(r.id).toLowerCase(), String(r.nome_completo).trim());
+        }
+      }
+    } catch (_) {}
     nameMapCache = map;
     return map;
   };
 
-  let tripsCache = new Map();
-  const loadTripsMeta = async () => {
-    const hdrs = getApiHeaders();
-    if (!hdrs) return;
+  const loadTrips = async (hdrs) => {
+    if (!hdrs) return tripsListCache;
     try {
-      const res = await fetch(`${BASE_URL}/rest/v1/viagens?select=id,condutor_id,motorista_id,destino,finalidade,km_saida,km_retorno,status&order=saida_em.desc&limit=100`, {
-        headers: hdrs
-      });
-      if (!res.ok) return;
+      const res = await fetch(
+        `${BASE_URL}/rest/v1/viagens?select=id,veiculo_id,condutor_id,motorista_id,destino,finalidade,km_saida,km_retorno,status,saida_em&order=saida_em.desc&limit=100`,
+        { headers: hdrs }
+      );
+      if (!res.ok) return tripsListCache;
       const rows = await res.json().catch(() => []);
-      tripsCache = new Map(rows.map((r) => [String(r.id), r]));
+      if (Array.isArray(rows) && rows.length) tripsListCache = rows;
     } catch (_) {}
+    return tripsListCache;
   };
 
   const openEditModal = (trip) => {
     const backdrop = document.getElementById("modalEditViagemBackdrop");
     if (!backdrop || !trip) return;
-    document.getElementById("editViagemId").value = trip.id;
+    document.getElementById("editViagemId").value = trip.id || "";
     document.getElementById("editDestino").value = trip.destino || trip.finalidade || "";
     document.getElementById("editKmSaida").value = trip.km_saida ?? "";
     document.getElementById("editKmRetorno").value = trip.km_retorno ?? "";
@@ -3338,6 +3337,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     const hdrs = getApiHeaders();
     if (!hdrs) return alert("Sem credenciais do Supabase para atualizar.");
     const id = document.getElementById("editViagemId").value;
+    if (!id) return alert("ID da viagem não encontrado.");
     const payload = {
       destino: document.getElementById("editDestino").value.trim(),
       km_saida: document.getElementById("editKmSaida").value === "" ? null : Number(document.getElementById("editKmSaida").value),
@@ -3355,103 +3355,125 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     }
     closeEditModal();
     nameMapCache = null;
-    await loadTripsMeta();
-    location.reload();
+    await enhanceHistoryTable(true);
   });
 
-  const enhanceHistoryTable = async () => {
-    hideAuthInputs();
-    const tables = Array.from(document.querySelectorAll("table"));
-    const histTable = tables.find((t) => /motorista/i.test(t.textContent || "") && /status/i.test(t.textContent || ""));
-    if (!histTable) return;
+  const matchTripForRow = (tr, idxRow, trips) => {
+    const cells = Array.from(tr.children).map((c) => (c.textContent || "").trim());
+    const rowText = cells.join(" ").toLowerCase();
+    const byDestAndStatus = trips.find((t) => {
+      const dest = String(t.destino || t.finalidade || "").trim().toLowerCase();
+      const st = String(t.status || "").trim().toLowerCase();
+      return dest && rowText.includes(dest) && (!st || rowText.includes(st));
+    });
+    return byDestAndStatus || trips[idxRow] || null;
+  };
 
-    const theadRow = histTable.querySelector("thead tr");
-    const ths = Array.from(theadRow?.querySelectorAll("th") || []);
-    const motIdx = ths.findIndex((th) => /motorista/i.test(th.textContent || ""));
+  const enhanceHistoryTable = async (forceRefresh = false) => {
+    if (running) return;
+    running = true;
+    try {
+      hideAuthInputs();
+      const tables = Array.from(document.querySelectorAll("table"));
+      const histTable = tables.find((t) => /motorista/i.test(t.textContent || "") && /status/i.test(t.textContent || ""));
+      if (!histTable) return;
 
-    if (theadRow && !theadRow.querySelector("th[data-acoes-col]")) {
-      const th = document.createElement("th");
-      th.dataset.acoesCol = "1";
-      th.textContent = "Ações";
-      theadRow.appendChild(th);
-    }
+      const theadRow = histTable.querySelector("thead tr");
+      const ths = Array.from(theadRow?.querySelectorAll("th") || []);
+      const motIdx = ths.findIndex((th) => /motorista/i.test(th.textContent || ""));
 
-    const names = await loadNames();
-    await loadTripsMeta();
-
-    const tripList = [...tripsCache.values()];
-    const matchTripForRow = (tr, idxRow) => {
-      const cells = Array.from(tr.children).map((c) => (c.textContent || "").trim());
-      const rowText = cells.join(" ").toLowerCase();
-      const byStatusAndDest = tripList.find((t) => {
-        const dest = String(t.destino || t.finalidade || "").trim().toLowerCase();
-        const st = String(t.status || "").trim().toLowerCase();
-        return dest && rowText.includes(dest) && (!st || rowText.includes(st));
-      });
-      if (byStatusAndDest) return byStatusAndDest;
-      return tripList[idxRow] || null;
-    };
-    for (const [idxRow, tr] of Array.from(histTable.querySelectorAll("tbody tr")).entries()) {
-      const matchedTrip = matchTripForRow(tr, idxRow);
-      const tripId = matchedTrip ? matchedTrip.id : null;
-      if (motIdx >= 0 && tr.children[motIdx]) {
-        const td = tr.children[motIdx];
-        const rawTxt = (td.textContent || "").trim();
-        const low = rawTxt.toLowerCase();
-        if (names.has(low)) {
-          td.textContent = names.get(low);
-        } else if (uuidRe.test(low)) {
-          const trip = matchedTrip;
-          const resolved = (trip && (names.get(String(trip.motorista_id || "").toLowerCase()) || (trip.motorista_id ? null : names.get(String(trip.condutor_id || "").toLowerCase())))) || rawTxt;
-          td.textContent = resolved;
-        }
+      if (theadRow && !theadRow.querySelector("th[data-acoes-col]")) {
+        const th = document.createElement("th");
+        th.dataset.acoesCol = "1";
+        th.textContent = "Ações";
+        theadRow.appendChild(th);
       }
 
-      if (!tr.querySelector("td[data-acoes-cell]")) {
-        const tdAct = document.createElement("td");
-        tdAct.dataset.acoesCell = "1";
-        const tripId = tripIds[idxRow];
+      const hdrs = getApiHeaders();
+      if (forceRefresh) nameMapCache = null;
+      const [names, trips] = await Promise.all([loadNames(hdrs), loadTrips(hdrs)]);
+
+      const rows = Array.from(histTable.querySelectorAll("tbody tr"));
+      for (const [idxRow, tr] of rows.entries()) {
+        const trip = matchTripForRow(tr, idxRow, trips);
+
+        if (motIdx >= 0 && tr.children[motIdx]) {
+          const td = tr.children[motIdx];
+          const rawTxt = (td.textContent || "").trim();
+          const low = rawTxt.toLowerCase();
+
+          const motId = String(trip?.motorista_id || "").toLowerCase();
+          const condId = String(trip?.condutor_id || "").toLowerCase();
+
+          if (motId && names.has(motId)) {
+            td.textContent = names.get(motId);
+          } else if (uuidRe.test(low) && names.has(low)) {
+            td.textContent = names.get(low);
+          } else if (condId && names.has(condId) && !uuidRe.test(low)) {
+            td.textContent = names.get(condId);
+          }
+        }
+
+        let tdAct = tr.querySelector("td[data-acoes-cell]");
+        if (!tdAct) {
+          tdAct = document.createElement("td");
+          tdAct.dataset.acoesCell = "1";
+          tr.appendChild(tdAct);
+        }
+        tdAct.innerHTML = "";
 
         const btnEdit = document.createElement("button");
         btnEdit.type = "button";
         btnEdit.className = "crud-btn";
         btnEdit.textContent = "Editar";
-        btnEdit.disabled = false;
-        btnEdit.addEventListener("click", () => openEditModal(matchedTrip || tripsCache.get(tripId)));
+        btnEdit.addEventListener("click", async () => {
+          const latestTrips = tripsListCache.length ? tripsListCache : await loadTrips(getApiHeaders());
+          const target = trip || matchTripForRow(tr, idxRow, latestTrips);
+          if (!target?.id) return alert("Não foi possível identificar o registro para editar.");
+          openEditModal(target);
+        });
 
         const btnDel = document.createElement("button");
         btnDel.type = "button";
         btnDel.className = "crud-btn danger";
         btnDel.textContent = "Excluir";
-        btnDel.disabled = false;
         btnDel.addEventListener("click", async () => {
+          const latestTrips = tripsListCache.length ? tripsListCache : await loadTrips(getApiHeaders());
+          const target = trip || matchTripForRow(tr, idxRow, latestTrips);
+          if (!target?.id) return alert("Não foi possível identificar o registro para excluir.");
           if (!confirm("Deseja realmente excluir este percurso?")) return;
-          const hdrs = getApiHeaders();
-          if (!hdrs) return alert("Sem credenciais do Supabase para excluir.");
-          const res = await fetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(tripId)}`, {
+          const h = getApiHeaders();
+          if (!h) return alert("Sem credenciais do Supabase para excluir.");
+          const res = await fetch(`${BASE_URL}/rest/v1/viagens?id=eq.${encodeURIComponent(target.id)}`, {
             method: "DELETE",
-            headers: hdrs
+            headers: h
           });
           if (!res.ok) {
             const errTxt = await res.text().catch(() => "");
             return alert(`Erro ao excluir viagem (${res.status}): ${errTxt}`);
           }
-          location.reload();
+          tripsListCache = tripsListCache.filter((item) => item.id !== target.id);
+          tr.remove();
         });
 
         tdAct.append(btnEdit, btnDel);
-        tr.appendChild(tdAct);
       }
+    } finally {
+      running = false;
     }
   };
 
   let timer = null;
   const schedule = () => {
     clearTimeout(timer);
-    timer = setTimeout(enhanceHistoryTable, 200);
+    timer = setTimeout(() => enhanceHistoryTable(false), 180);
   };
 
-  document.addEventListener("DOMContentLoaded", schedule);
+  document.addEventListener("DOMContentLoaded", () => {
+    enhanceHistoryTable(true);
+    setTimeout(() => enhanceHistoryTable(true), 900);
+  });
+  window.addEventListener("load", () => setTimeout(() => enhanceHistoryTable(true), 500));
   const obs = new MutationObserver(schedule);
   obs.observe(document.documentElement, { childList: true, subtree: true });
 })();
