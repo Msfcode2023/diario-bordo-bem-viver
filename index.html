@@ -3474,7 +3474,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     if (!hdrs) return tripsListCache;
     try {
       const res = await fetch(
-        `${BASE_URL}/rest/v1/viagens?select=id,veiculo_id,condutor_id,motorista_id,destino,finalidade,km_saida,km_retorno,status,saida_em&order=saida_em.desc&limit=100`,
+        `${BASE_URL}/rest/v1/viagens?select=*&order=saida_em.desc&limit=100`,
         { headers: hdrs }
       );
       if (!res.ok) return tripsListCache;
@@ -4538,7 +4538,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
           <td>${v.motorista_nome || v.motorista_id || "-"}</td>
           <td>${v.destino || v.finalidade || "-"}</td>
           <td>${v.saida_em || "-"}</td>
-          <td>${v.chegada_em || "Em aberto"}</td>
+          <td>${v.retorno_em || v.chegada_em || "Em aberto"}</td>
           <td>${v.km_saida ?? "-"} → ${v.km_retorno ?? "-"}</td>
           <td>${v.status || "-"}</td>
           <td><button type="button" class="crud-btn">Editar</button> <button type="button" class="crud-btn">Excluir</button></td>
@@ -4620,7 +4620,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       id: "local-" + Date.now(),
       status: "em_andamento",
       saida_em: new Date().toISOString(),
-      chegada_em: null
+      retorno_em: null
     }, payload || {});
     list.unshift(item);
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); } catch (_) {}
@@ -4629,7 +4629,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   const syncOpenTripsSelectAndTable = () => {
     const list = loadLocalTrips();
-    const openTrips = list.filter((v) => !v.chegada_em && (v.status === "em_andamento" || !v.status));
+    const openTrips = list.filter((v) => !(v.retorno_em || v.chegada_em) && (v.status === "em_andamento" || !v.status));
 
     document.querySelectorAll("select").forEach((sel) => {
       const txt = sel.textContent || "";
@@ -4661,7 +4661,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         <td>${v.motorista_nome || v.motorista_id || "-"}</td>
         <td>${v.destino || v.finalidade || "-"}</td>
         <td>${v.saida_em || "-"}</td>
-        <td>${v.chegada_em || "Em aberto"}</td>
+        <td>${v.retorno_em || v.chegada_em || "Em aberto"}</td>
         <td>${v.km_saida ?? "-"} → ${v.km_retorno ?? "-"}</td>
         <td>${v.status || "em_andamento"}</td>
         <td><button type="button" class="crud-btn">Editar</button> <button type="button" class="crud-btn">Excluir</button></td>
