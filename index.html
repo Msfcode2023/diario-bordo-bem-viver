@@ -3382,7 +3382,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       const ths = Array.from(theadRow?.querySelectorAll("th") || []);
       const motIdx = ths.findIndex((th) => /motorista/i.test(th.textContent || ""));
 
-      if (theadRow && !theadRow.querySelector("th[data-acoes-col]")) {
+      if (theadRow && !theadRow.querySelector("th[data-acoes-col]") && !Array.from(theadRow.querySelectorAll("th")).some((th) => /^a[çc][õo]es$/i.test((th.textContent || "").trim()))) {
         const th = document.createElement("th");
         th.dataset.acoesCol = "1";
         th.textContent = "Ações";
@@ -3550,6 +3550,9 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       `;
       card.appendChild(table);
     }
+    const ths = Array.from(table.querySelectorAll("thead th"));
+    const acoesThs = ths.filter((th) => /^a[çc][õo]es$/i.test((th.textContent || "").trim()));
+    acoesThs.slice(1).forEach((th) => th.remove());
     let tbody = table.querySelector("tbody");
     if (!tbody) {
       tbody = document.createElement("tbody");
@@ -3599,7 +3602,11 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
         <td></td>
       `;
 
+      Array.from(tr.querySelectorAll("td[data-acoes-cell]")).slice(1).forEach((td) => td.remove());
+      const extraBtns = Array.from(tr.querySelectorAll("td")).filter((td) => td.querySelector(".crud-btn"));
+      extraBtns.slice(1).forEach((td) => td.remove());
       const tdAct = tr.lastElementChild;
+      if (tdAct) tdAct.dataset.acoesCell = "1";
       const btnEdit = document.createElement("button");
       btnEdit.type = "button";
       btnEdit.className = "crud-btn";
@@ -3694,7 +3701,9 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     return res;
   };
 
+  let authBlockedUntil = 0;
   const fallbackLoad = async () => {
+    if (Date.now() < authBlockedUntil) return;
     const card = findHistoryCard();
     if (!card) return;
     const tbody = card.querySelector("tbody");
@@ -3703,6 +3712,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     if (!h) return;
     try {
       const res = await fetch(`${BASE_URL}/rest/v1/viagens?select=*&order=saida_em.desc&limit=50`, { headers: h });
+      if (res.status === 401 || res.status === 403) { authBlockedUntil = Date.now() + 30000; return; }
       if (!res.ok) return;
       const rows = await res.json().catch(() => []);
       if (Array.isArray(rows) && rows.length) await hydrateMetaAndRender(rows);
