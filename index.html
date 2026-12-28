@@ -4207,8 +4207,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 <!-- guard-admin-123123 -->
 <script>
 (() => {
-  if (window.__admin123123Installed) return;
-  window.__admin123123Installed = true;
+  if (window.__admin123123CleanInstalled) return;
+  window.__admin123123CleanInstalled = true;
 
   const ADMIN_USER = "admin";
   const ADMIN_PASS = "123123";
@@ -4242,12 +4242,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     const logged = isAdminLogged();
     document.querySelectorAll("button, a, span").forEach((el) => {
       const txt = (el.textContent || "").trim();
-      if (/^modo consulta/i.test(txt) && logged) {
-        el.textContent = "Admin: admin";
-      }
-      if (/^entrar \(admin\)$/i.test(txt) && logged) {
-        el.textContent = "Sair";
-      }
+      if (/^modo consulta/i.test(txt) && logged) el.textContent = "Admin: admin";
+      if (/^entrar \(admin\)$/i.test(txt) && logged) el.textContent = "Sair";
     });
     document.querySelectorAll(".crud-btn, [data-admin-only], .admin-only").forEach((el) => {
       el.style.display = "";
@@ -4255,25 +4251,41 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     });
   };
 
-  const ensureLoginFields = (modalRoot) => {
-    if (!modalRoot || modalRoot.dataset.adminFormReady === "1") return;
-    const titleEl = Array.from(modalRoot.querySelectorAll("h1,h2,h3,h4,div,span"))
-      .find((el) => /login administrativo/i.test((el.textContent || "").trim()) && (el.textContent || "").length < 60);
-    const container = (titleEl && (titleEl.closest("form, .modal, .dialog, .card") || titleEl.parentElement)) || modalRoot;
+  const closeLoginModal = (root) => {
+    if (!root) return;
+    const modal = root.closest("[role='dialog'], dialog, .modal, .backdrop, [id*='login'], [class*='login']") || root;
+    modal.style.display = "none";
+    modal.setAttribute("aria-hidden", "true");
+    document.querySelectorAll("div").forEach((el) => {
+      const s = getComputedStyle(el);
+      const t = (el.textContent || "");
+      if (t.includes("Login Administrativo") && t.length < 500 && (s.position === "fixed" || s.position === "absolute")) {
+        el.style.display = "none";
+      }
+    });
+  };
 
-    if (container.querySelector("input[data-admin-login-user]")) {
-      modalRoot.dataset.adminFormReady = "1";
-      return;
-    }
+  const rebuildSingleLoginForm = (container) => {
+    if (!container || container.dataset.cleanLoginBuilt === "1") return;
+    container.dataset.cleanLoginBuilt = "1";
+
+    // Remove formularios/inputs/botoes duplicados dentro do modal
+    container.querySelectorAll("form").forEach((f) => f.remove());
+    container.querySelectorAll("input, button[type='submit']").forEach((el) => {
+      const label = (el.textContent || "").trim().toLowerCase();
+      if (el.tagName === "INPUT" || label === "entrar") el.remove();
+    });
 
     const form = document.createElement("form");
-    form.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:12px;min-width:280px;";
+    form.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:14px;width:100%;max-width:340px;";
     form.innerHTML = `
-      <input data-admin-login-user type="text" autocomplete="username" placeholder="Usuário (admin)" value="admin"
+      <label style="font-size:12px;color:#94a3b8;text-align:left;">Usuário</label>
+      <input data-admin-user type="text" autocomplete="username" value="admin"
         style="padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
-      <input data-admin-login-pass type="password" autocomplete="current-password" placeholder="Senha"
+      <label style="font-size:12px;color:#94a3b8;text-align:left;">Senha</label>
+      <input data-admin-pass type="password" autocomplete="current-password" placeholder="Digite a senha"
         style="padding:10px 12px;border-radius:8px;border:1px solid #334155;background:#0f172a;color:#f8fafc;" />
-      <div data-admin-login-err style="color:#f87171;font-size:12px;min-height:16px;"></div>
+      <div data-admin-err style="color:#f87171;font-size:12px;min-height:16px;text-align:left;"></div>
       <button type="submit"
         style="padding:10px 14px;border-radius:8px;border:0;background:#06b6d4;color:#06202a;font-weight:700;cursor:pointer;">
         Entrar
@@ -4282,37 +4294,33 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
     form.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      ev.stopPropagation();
-      const u = (form.querySelector("[data-admin-login-user]").value || "").trim();
-      const p = (form.querySelector("[data-admin-login-pass]").value || "").trim();
-      const err = form.querySelector("[data-admin-login-err]");
+      ev.stopImmediatePropagation();
+      const u = (form.querySelector("[data-admin-user]").value || "").trim();
+      const p = (form.querySelector("[data-admin-pass]").value || "").trim();
+      const err = form.querySelector("[data-admin-err]");
       if (u === ADMIN_USER && p === ADMIN_PASS) {
         setAdminLogged(true);
         if (err) err.textContent = "";
-        const backdrop = modalRoot.closest("[id*='modal'], [class*='backdrop'], [class*='modal']") || modalRoot;
-        if (backdrop && backdrop !== document.body) backdrop.style.display = "none";
+        closeLoginModal(container);
       } else if (err) {
         err.textContent = "Usuário ou senha inválidos.";
       }
-    });
+    }, true);
 
-    if (titleEl && titleEl.parentElement) {
-      titleEl.parentElement.appendChild(form);
-    } else {
-      container.appendChild(form);
-    }
-    modalRoot.dataset.adminFormReady = "1";
+    container.appendChild(form);
   };
 
-  const scanModals = () => {
-    const nodes = Array.from(document.querySelectorAll("div, section, dialog"));
-    for (const el of nodes) {
-      const t = (el.textContent || "");
-      if (t.includes("Login Administrativo") && t.length < 400 && el.offsetParent !== null) {
-        ensureLoginFields(el);
-      }
-    }
-    updateHeaderBadge();
+  const scanLoginModal = () => {
+    const candidates = Array.from(document.querySelectorAll("div, section, dialog")).filter((el) => {
+      const txt = (el.textContent || "").trim();
+      if (!txt.includes("Login Administrativo") || txt.length > 500) return false;
+      const rect = el.getBoundingClientRect();
+      return rect.width > 180 && rect.height > 120 && getComputedStyle(el).display !== "none";
+    });
+    if (!candidates.length) return;
+    // Escolhe o contentor mais interno que contem o titulo
+    const box = candidates.sort((a, b) => a.textContent.length - b.textContent.length)[0];
+    rebuildSingleLoginForm(box);
   };
 
   document.addEventListener("click", (ev) => {
@@ -4324,14 +4332,16 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       ev.stopImmediatePropagation();
       setAdminLogged(false);
     }
-    setTimeout(scanModals, 60);
+    if (label.includes("entrar")) {
+      setTimeout(scanLoginModal, 80);
+    }
   }, true);
 
   window.__FLEET_IS_ADMIN__ = isAdminLogged();
-  const obs = new MutationObserver(scanModals);
+  const obs = new MutationObserver(scanLoginModal);
   obs.observe(document.documentElement, { childList: true, subtree: true });
-  document.addEventListener("DOMContentLoaded", scanModals);
-  setTimeout(scanModals, 400);
+  document.addEventListener("DOMContentLoaded", scanLoginModal);
+  setTimeout(scanLoginModal, 300);
 })();
 </script>
 <!-- /guard-admin-123123 -->
