@@ -3586,6 +3586,116 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 })();
 </script>
 <!-- /guard-ui-auth-historico-crud -->
+<!-- guard-chegada-somente-abertos -->
+<script>
+(() => {
+  if (window.__chegadaSomenteAbertosGuard) return;
+  window.__chegadaSomenteAbertosGuard = true;
+
+  const BASE_URL = "https://aigtimkrxaguyvdegxnj.supabase.co";
+  let lastKey = "";
+  let running = false;
+
+  const getHeaders = () => {
+    let apikey = window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("db_sb_key") || "";
+    let token = "";
+    try {
+      const k = Object.keys(localStorage).find((key) => /^sb-.*-auth-token$/.test(key));
+      const p = k ? JSON.parse(localStorage.getItem(k) || "null") : null;
+      token = p?.access_token || p?.currentSession?.access_token || "";
+      if (!apikey && typeof p?.apikey === "string") apikey = p.apikey;
+    } catch (_) {}
+    if (!apikey) return null;
+    return {
+      apikey,
+      Authorization: token ? `Bearer ${token}` : `Bearer ${apikey}`
+    };
+  };
+
+  const findChegadaSelect = () => {
+    const form = Array.from(document.querySelectorAll("form")).find((f) =>
+      /concluir chegada/i.test(f.textContent || "")
+    );
+    return form ? form.querySelector("select") : null;
+  };
+
+  const filterOpenVehicles = async () => {
+    if (running) return;
+    const sel = findChegadaSelect();
+    if (!sel || sel.options.length <= 1) return;
+
+    const headers = getHeaders();
+    if (!headers) return;
+
+    running = true;
+    try {
+      const [tRes, vRes] = await Promise.all([
+        fetch(`${BASE_URL}/rest/v1/viagens?select=veiculo_id&status=eq.em_andamento`, { headers }),
+        fetch(`${BASE_URL}/rest/v1/veiculos?select=id,codigo_qr,placa`, { headers })
+      ]);
+      if (!tRes.ok) return;
+
+      const trips = await tRes.json().catch(() => []);
+      const veics = vRes.ok ? await vRes.json().catch(() => []) : [];
+
+      const openIds = new Set(trips.map((t) => String(t.veiculo_id || "").toLowerCase()).filter(Boolean));
+      const openTokens = new Set();
+      for (const v of veics) {
+        if (openIds.has(String(v.id || "").toLowerCase())) {
+          if (v.id) openTokens.add(String(v.id).toUpperCase());
+          if (v.codigo_qr) openTokens.add(String(v.codigo_qr).trim().toUpperCase());
+          if (v.placa) openTokens.add(String(v.placa).trim().toUpperCase());
+        }
+      }
+
+      const key = `${[...openIds].sort().join(",")}|${sel.options.length}`;
+      if (key === lastKey && sel.dataset.filteredOpen === "1") return;
+
+      for (const opt of Array.from(sel.options)) {
+        const val = String(opt.value || "").trim().toUpperCase();
+        const txt = String(opt.textContent || "").trim().toUpperCase();
+        const isPlaceholder = !val || /selecione o ve[íi]culo/i.test(txt);
+        if (isPlaceholder) {
+          opt.hidden = false;
+          opt.disabled = false;
+          opt.textContent = openIds.size ? "Selecione o veículo" : "Nenhum veículo em trajeto aberto";
+          continue;
+        }
+        const matchesOpen =
+          openTokens.has(val) ||
+          [...openTokens].some((tok) => tok && (txt.includes(tok) || val.includes(tok)));
+
+        opt.hidden = !matchesOpen;
+        opt.disabled = !matchesOpen;
+      }
+
+      if (sel.selectedOptions[0]?.hidden) {
+        sel.value = "";
+      }
+      sel.dataset.filteredOpen = "1";
+      lastKey = key;
+    } catch (_) {} finally {
+      running = false;
+    }
+  };
+
+  let timer = null;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(filterOpenVehicles, 250);
+  };
+
+  document.addEventListener("DOMContentLoaded", schedule);
+  document.addEventListener("focusin", (e) => {
+    if (e.target && e.target.tagName === "SELECT" && /concluir chegada/i.test(e.target.closest("form")?.textContent || "")) {
+      filterOpenVehicles();
+    }
+  });
+  const obs = new MutationObserver(schedule);
+  obs.observe(document.documentElement, { childList: true, subtree: true });
+})();
+</script>
+<!-- /guard-chegada-somente-abertos -->
 </body>
 
 </html>
