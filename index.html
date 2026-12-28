@@ -2981,16 +2981,29 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
   const isUuid = (v) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(v || "").trim());
   const origFetch = window.fetch.bind(window);
 
-  const getCfg = () => ({
-    url: window.SUPABASE_URL || window.__SUPABASE_URL__ || localStorage.getItem("supabase_url") || "",
-    key: window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("supabase_anon_key") || ""
-  });
+  const readStoredToken = () => {
+    try {
+      const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k));
+      if (!key) return "";
+      const rawVal = JSON.parse(localStorage.getItem(key) || "null");
+      return rawVal?.access_token || rawVal?.currentSession?.access_token || "";
+    } catch (_) {
+      return "";
+    }
+  };
 
-  const fetchList = async (endpoint) => {
-    const { url, key } = getCfg();
-    if (!url || !key) return [];
-    const res = await fetch(`${url}${endpoint}`, {
-      headers: { apikey: key, Authorization: `Bearer ${key}` }
+  const extractAuthHeaders = (init) => {
+    const h = new Headers(init?.headers || {});
+    const apikey = h.get("apikey") || window.SUPABASE_ANON_KEY || window.__SUPABASE_ANON_KEY__ || localStorage.getItem("supabase_anon_key") || "";
+    const token = readStoredToken();
+    const auth = h.get("Authorization") || (token ? `Bearer ${token}` : (apikey ? `Bearer ${apikey}` : ""));
+    return { apikey, auth };
+  };
+
+  const fetchList = async (baseUrl, endpoint, headersObj) => {
+    if (!baseUrl || !headersObj.apikey) return [];
+    const res = await origFetch(`${baseUrl}${endpoint}`, {
+      headers: { apikey: headersObj.apikey, Authorization: headersObj.auth }
     });
     if (!res.ok) return [];
     return res.json();
@@ -2998,16 +3011,19 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
   window.fetch = async (input, init = {}) => {
     try {
-      const url = typeof input === "string" ? input : input?.url || "";
+      const urlStr = typeof input === "string" ? input : input?.url || "";
       const method = (init?.method || "GET").toUpperCase();
-      if (url.includes("/rest/v1/viagens") && method === "POST" && init?.body) {
+      if (urlStr.includes("/rest/v1/viagens") && method === "POST" && init?.body) {
+        const u = new URL(urlStr);
+        const baseUrl = `${u.origin}`;
+        const headersObj = extractAuthHeaders(init);
         const parsed = JSON.parse(init.body);
         const rows = Array.isArray(parsed) ? parsed : [parsed];
 
         const [veiculos, perfis, motoristas] = await Promise.all([
-          fetchList("/rest/v1/veiculos?select=id,codigo_qr,placa"),
-          fetchList("/rest/v1/perfis?select=id,nome_completo"),
-          fetchList("/rest/v1/motoristas?select=id,nome_completo&ativo=eq.true")
+          fetchList(baseUrl, "/rest/v1/veiculos?select=id,codigo_qr,placa", headersObj),
+          fetchList(baseUrl, "/rest/v1/perfis?select=id,nome_completo", headersObj),
+          fetchList(baseUrl, "/rest/v1/motoristas?select=id,nome_completo&ativo=eq.true", headersObj)
         ]);
 
         const vMap = new Map();
@@ -3018,6 +3034,8 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
         const pMap = new Map(perfis.map((p) => [String(p.nome_completo || "").trim().toLowerCase(), p.id]));
         const mMap = new Map(motoristas.map((m) => [String(m.nome_completo || "").trim().toLowerCase(), m.id]));
+
+        let addedMotoristaId = false;
 
         for (const row of rows) {
           if (!row) continue;
@@ -3036,7 +3054,7 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
               row.condutor_id = perfilUuid;
             } else if (motoristaUuid) {
               row.motorista_id = motoristaUuid;
-              // Usa o perfil autenticado em condutor_id se disponível, ou remove se a FK exigir UUID de perfil
+              addedMotoristaId = true;
               const fallbackPerfil = pMap.get("marcos freitas") || [...pMap.values()][0] || null;
               if (fallbackPerfil) {
                 row.condutor_id = fallbackPerfil;
@@ -3051,6 +3069,15 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
                 headers: { "Content-Type": "application/json" }
               });
             }
+          }
+        }
+
+        if (addedMotoristaId && u.searchParams.has("columns")) {
+          const cols = u.searchParams.get("columns").split(",").filter(Boolean);
+          if (!cols.includes("motorista_id")) {
+            cols.push("motorista_id");
+            u.searchParams.set("columns", cols.join(","));
+            input = u.toString();
           }
         }
 
