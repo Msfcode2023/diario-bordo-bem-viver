@@ -1165,7 +1165,7 @@
             .eq("id", user.id)
             .maybeSingle();
           if (perfil && perfil.ativo !== false) {
-            state.profileName = perfil.nome || "";
+            state.profileName = (perfil.nome_completo || perfil.nome) || "";
           }
         }
       } catch (_) {
