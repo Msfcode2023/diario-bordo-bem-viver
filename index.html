@@ -2546,10 +2546,10 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       const veiculos = Array.isArray(window.__FLEET_VEICULOS__) && window.__FLEET_VEICULOS__.length
         ? window.__FLEET_VEICULOS__
         : [
-            { id: "1", codigo: "BVV-1A01", placa: "BVV-1A01", modelo: "Hatch Compacto", status: "ativo" },
-            { id: "2", codigo: "BVV-1A02", placa: "BVV-1A02", modelo: "Hatch Compacto", status: "ativo" },
-            { id: "3", codigo: "BVV-1A03", placa: "BVV-1A03", modelo: "Cabine Dupla", status: "ativo" },
-            { id: "4", codigo: "BVV-1A04", placa: "BVV-1A04", modelo: "Furgão Assist.", status: "ativo" }
+            { id: "1", codigo: "SPV5D04", placa: "SPV5D04", modelo: "Hatch Compacto", status: "ativo" },
+            { id: "2", codigo: "SPV5D33", placa: "SPV5D33", modelo: "Hatch Compacto", status: "ativo" },
+            { id: "3", codigo: "SPW0J16", placa: "SPW0J16", modelo: "Cabine Dupla", status: "ativo" },
+            { id: "4", codigo: "SQB2D99", placa: "SQB2D99", modelo: "Furgão Assist.", status: "ativo" }
           ];
 
       const viagens = Array.isArray(window.__FLEET_VIAGENS__) ? window.__FLEET_VIAGENS__ : [];
@@ -2656,10 +2656,10 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 <script id="fleet-resilient-suite">
   (() => {
     const FROTA_FALLBACK = [
-      { id: "BVV-1A01", codigo: "BVV-1A01", placa: "BVV-1A01", modelo: "Hatch Compacto", status: "ativo" },
-      { id: "BVV-1A02", codigo: "BVV-1A02", placa: "BVV-1A02", modelo: "Hatch Compacto", status: "ativo" },
-      { id: "BVV-1A03", codigo: "BVV-1A03", placa: "BVV-1A03", modelo: "Cabine Dupla", status: "ativo" },
-      { id: "BVV-1A04", codigo: "BVV-1A04", placa: "BVV-1A04", modelo: "Furgão Assist.", status: "ativo" }
+      { id: "SPV5D04", codigo: "SPV5D04", placa: "SPV5D04", modelo: "Hatch Compacto", status: "ativo" },
+      { id: "SPV5D33", codigo: "SPV5D33", placa: "SPV5D33", modelo: "Hatch Compacto", status: "ativo" },
+      { id: "SPW0J16", codigo: "SPW0J16", placa: "SPW0J16", modelo: "Cabine Dupla", status: "ativo" },
+      { id: "SQB2D99", codigo: "SQB2D99", placa: "SQB2D99", modelo: "Furgão Assist.", status: "ativo" }
     ];
     const OS_KEY = "bem_viver_oficina_os_v1";
     const PALETTE = ["#38bdf8", "#22c55e", "#f59e0b", "#a855f7"];
