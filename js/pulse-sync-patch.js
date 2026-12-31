@@ -324,8 +324,7 @@
     // 2) Coluna — KM por Veículo (SVG)
     const byPlate = cached?.kmByPlate || {};
     const plateVals = PLATES.map((pl) => num(byPlate[pl] || 0));
-    const hasPlateSplit = plateVals.some((v) => v > 0);
-    const vals = hasPlateSplit ? plateVals : PLATES.map((_, i) => totalKm / (PLATES.length + i * 0.35));
+    const vals = plateVals;
     const maxVal = Math.max(1, ...vals);
     document.querySelectorAll("svg").forEach((svg) => {
       const wrapTxt = svg.closest("section, article, div")?.textContent || "";
@@ -341,7 +340,7 @@
       });
       rects.slice(0, PLATES.length).forEach((r, idx) => {
         const v = vals[idx] || 0;
-        const h = Math.max(12, Math.round((v / maxVal) * 88));
+        const h = v > 0 ? Math.max(6, Math.round((v / maxVal) * 88)) : 0;
         const baseY = Number(r.dataset.baseY || r.getAttribute("y") || 0);
         const baseH = Number(r.dataset.baseH || r.getAttribute("height") || 0);
         if (!r.dataset.baseY && baseY) r.dataset.baseY = String(baseY);
@@ -369,4 +368,36 @@
   setTimeout(syncVisuals, 400);
   setTimeout(syncVisuals, 1500);
   setTimeout(syncVisuals, 3200);
+})();
+
+
+(() => {
+  if (window.__pulseRealPlateKmFromCacheV1) return;
+  window.__pulseRealPlateKmFromCacheV1 = true;
+  const computeFromCache = () => {
+    const list = Array.isArray(window.__FLEET_VIAGENS__) ? window.__FLEET_VIAGENS__ : [];
+    if (!list.length) return null;
+    const kmByPlate = {};
+    let closedCount = 0, totalKm = 0;
+    for (const r of list) {
+      const st = String(r?.status || "").toLowerCase();
+      if (st !== "concluida" && st !== "encerrada" && st !== "finalizada") continue;
+      const ini = Number(r?.km_saida ?? r?.odometro_saida ?? r?.saida_km);
+      const fim = Number(r?.km_chegada ?? r?.odometro_chegada ?? r?.chegada_km);
+      const diff = (Number.isFinite(ini) && Number.isFinite(fim) && fim > ini) ? (fim - ini) : Number(r?.km_rodado ?? r?.distancia_km ?? 0);
+      if (!Number.isFinite(diff) || diff <= 0 || diff > 20000) continue;
+      const pl = String(r?.placa || r?.veiculo_placa || r?.veiculo || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 7);
+      closedCount++;
+      totalKm += diff;
+      if (pl) kmByPlate[pl] = (kmByPlate[pl] || 0) + diff;
+    }
+    if (closedCount === 0) return null;
+    return { closedCount, totalKm, kmByPlate };
+  };
+  const refreshCache = () => {
+    const computed = computeFromCache();
+    if (computed) window.__fleetPulseClosedTrips = computed;
+  };
+  setInterval(refreshCache, 1500);
+  setTimeout(refreshCache, 300);
 })();
