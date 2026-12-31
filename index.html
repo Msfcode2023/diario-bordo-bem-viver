@@ -4605,14 +4605,36 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
     return "";
   };
 
-  const loadLocalTrips = () => {
-    try {
-      const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      return Array.isArray(arr) ? arr : [];
-    } catch (_) {
-      return [];
-    }
-  };
+      const loadLocalTrips = () => {
+        let localArr = [];
+        try {
+          const arr = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+          if (Array.isArray(arr)) localArr = arr;
+        } catch (_) {}
+        const apiArr = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
+        if (!apiArr.length) return localArr;
+        const normApi = apiArr.map((v) => ({
+          id: v.id,
+          veiculo_id: v.veiculo_id || v.vehicle_id || "",
+          veiculo_placa: v.veiculo_placa || v.placa || "",
+          motorista: v.motorista || v.motorista_nome || "",
+          origem: v.origem || "",
+          destino: v.destino || "",
+          finalidade: v.finalidade || v.observacoes || "",
+          km_saida: v.km_saida ?? null,
+          km_chegada: v.km_chegada ?? v.km_retorno ?? null,
+          saida_em: v.saida_em || v.data_saida || v.created_at || null,
+          retorno_em: v.retorno_em || v.chegada_em || v.data_chegada || null,
+          status: v.status || (v.retorno_em || v.chegada_em ? "concluida" : "em_andamento")
+        }));
+        const byId = new Map();
+        for (const item of normApi) if (item && item.id != null) byId.set(String(item.id), item);
+        for (const item of localArr) {
+          const key = item && item.id != null ? String(item.id) : ("local-" + Math.random().toString(36).slice(2));
+          byId.set(key, Object.assign({}, byId.get(key) || {}, item));
+        }
+        return Array.from(byId.values());
+      };
 
   const saveLocalTrip = (payload) => {
     const list = loadLocalTrips();
