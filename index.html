@@ -874,6 +874,11 @@
   #tab-viagens [class*="qr" i], #tab-viagens [id*="qr" i],
   .qr-section, .qr-panel, .qr-generator, .qr-reader, #qrCodeCard, #qrArea { display: none !important; }
 </style>
+<style id="hide-viagens-qr-style">
+  [id*="qr" i], [class*="qr-code" i], [class*="qrcode" i], [data-qr], canvas[id*="qr" i], img[src*="qr-codes" i] {
+    display: none !important;
+  }
+</style>
 </head>
 
 <body>
@@ -5076,7 +5081,35 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       tableHtml,
       "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
-      "</body></html>"
+      "<script id="hide-viagens-qr-script">
+(() => {
+  if (window.__hideViagensQrDone) return;
+  window.__hideViagensQrDone = true;
+  const cleanQr = () => {
+    // 1) Renomear aba/botão 'Viagens & QR' para 'Viagens'
+    document.querySelectorAll("button, a, [role='tab']").forEach((el) => {
+      const txt = (el.textContent || "").trim();
+      if (/^viagens\s*&\s*qr$/i.test(txt)) el.textContent = "Viagens";
+    });
+    // 2) Ocultar cartões/secções dedicadas a QR dentro de viagens
+    document.querySelectorAll("section, div, article, aside, form").forEach((el) => {
+      if (el.id === "app" || el.tagName === "BODY") return;
+      const idCls = `${el.id || ""} ${el.className || ""}`.toLowerCase();
+      const heading = (el.querySelector("h1, h2, h3, h4, strong, label")?.textContent || "").trim().toLowerCase();
+      const hasQrMedia = Boolean(el.querySelector("canvas[id*='qr' i], img[src*='qr-codes' i], [data-qr]"));
+      if (hasQrMedia || /\bqr[-_]?code\b|gerar.?qr|leitor.?qr|qr.?viagem/.test(idCls) || /^qr(\s|$| code| da viagem)/.test(heading)) {
+        if (el.closest("table") === null) el.style.setProperty("display", "none", "important");
+      }
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(cleanQr, 200));
+  else setTimeout(cleanQr, 200);
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, a, [role='tab']")) setTimeout(cleanQr, 250);
+  }, true);
+})();
+</script>
+</body></html>"
     ].join("");
 
     win.document.open();
