@@ -54,9 +54,52 @@
 
       const veiculo = form.querySelector("#vgVeiculoSaida")?.value || "";
       const motorista = form.querySelector("#vgMotoristaSaida")?.value || "";
-      const open = getLocalOpenTrip({ veiculo, motorista });
+        const __normPlate = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const __getOpenCacheTrips = () => {
+    const arr = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
+    return arr.filter((t) => {
+      const st = String((t && t.status) || "").toLowerCase();
+      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada" || st === "fechada";
+      return !closed;
+    });
+  };
+  const __syncSelectLock = () => {
+    const openPlates = new Set();
+    for (const t of __getOpenCacheTrips()) {
+      [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo, t.veiculo_id].forEach((k) => {
+        const n = __normPlate(k);
+        if (n) openPlates.add(n);
+      });
+    }
+    document.querySelectorAll("select").forEach((sel) => {
+      const card = sel.closest(".card, form, section");
+      const ctx = ((sel.id || "") + " " + (sel.name || "") + " " + (card ? card.textContent : "")).toLowerCase();
+      if (!ctx.includes("saída") && !ctx.includes("saida")) return;
+      if (ctx.includes("chegada") || ctx.includes("retorno")) return;
+      for (const opt of sel.options) {
+        if (!opt.value) continue;
+        const txt = __normPlate(opt.textContent);
+        const val = __normPlate(opt.value);
+        const blocked = Array.from(openPlates).some((pKey) => (val && val === pKey) || (pKey.length >= 5 && txt.includes(pKey)));
+        opt.disabled = blocked;
+        if (blocked && sel.value === opt.value) sel.value = "";
+      }
+    });
+  };
+  setInterval(__syncSelectLock, 800);
+  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(__syncSelectLock, 150));
+  const cacheOpen = __getOpenCacheTrips().find((t) => {
+    const keys = [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo, t.veiculo_id].map(__normPlate).filter(Boolean);
+    return false;
+  });
+  const open = getLocalOpenTrip({ veiculo, motorista });
 
-      if (open) {
+      const openByCache = __getOpenCacheTrips().some((t) => {
+    const raw = (init && init.body) || "";
+    const up = String(raw).toUpperCase();
+    return [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].filter(Boolean).some((k) => up.includes(String(k).toUpperCase()));
+  });
+  if (open || openByCache) {
         ev.preventDefault();
         ev.stopImmediatePropagation();
         notify("Bloqueado: já existe viagem em aberto para este veículo/motorista. Registe a chegada primeiro.");
@@ -71,7 +114,7 @@
     const url = typeof input === "string" ? input : (input && input.url) || "";
     const method = String((init && init.method) || (input && input.method) || "GET").toUpperCase();
 
-    if (url.includes(`${PROJECT_REF}.supabase.co/rest/v1/viagens`) && method === "POST") {
+    if (url.includes("/rest/v1/viagens") && method === "POST") {
       let payload = null;
       try {
         const raw = typeof init.body === "string" ? JSON.parse(init.body) : init.body;
