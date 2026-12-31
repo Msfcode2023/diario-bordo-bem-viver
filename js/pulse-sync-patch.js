@@ -401,3 +401,56 @@
   setInterval(refreshCache, 1500);
   setTimeout(refreshCache, 300);
 })();
+
+
+(() => {
+  if (window.__pulseAlignColumnChartV5) return;
+  window.__pulseAlignColumnChartV5 = true;
+  const PLATES = ["SPV5D04", "SPV5D33", "SPW0J16", "SQB2D99"];
+  const alignCharts = () => {
+    const cached = window.__fleetPulseClosedTrips;
+    const kmByPlate = cached?.kmByPlate || {};
+    const vals = PLATES.map((pl) => Number(kmByPlate[pl] || 0));
+    const maxVal = Math.max(1, ...vals);
+    document.querySelectorAll("svg").forEach((svg) => {
+      const card = svg.closest("section, article, div");
+      const ctx = card?.textContent || "";
+      if (!/KM por Ve[ií]culo/i.test(ctx)) return;
+      const rects = [...svg.querySelectorAll("rect")].filter((r) => {
+        const w = Number(r.getAttribute("width") || 0);
+        return w >= 12;
+      }).slice(0, PLATES.length);
+      if (!rects.length) return;
+      const texts = [...svg.querySelectorAll("text")];
+      const plateLabels = texts.filter((t) => PLATES.includes((t.textContent || "").trim()));
+      const valLabels = texts.filter((t) => /^[0-9]+([.,][0-9]+)?$/.test((t.textContent || "").trim()));
+      const baselineY = plateLabels.length
+        ? Math.min(...plateLabels.map((t) => Number(t.getAttribute("y") || 120))) - 10
+        : 110;
+      const maxBarH = Math.max(24, baselineY - 24);
+      rects.forEach((r, i) => {
+        const v = vals[i] || 0;
+        const h = v > 0 ? Math.max(8, Math.round((v / maxVal) * maxBarH)) : 0;
+        const y = baselineY - h;
+        r.setAttribute("y", String(y));
+        r.setAttribute("height", String(h));
+        if (plateLabels[i]) {
+          const cx = Number(r.getAttribute("x") || 0) + Number(r.getAttribute("width") || 0) / 2;
+          plateLabels[i].setAttribute("x", String(cx));
+          plateLabels[i].setAttribute("y", String(baselineY + 14));
+          plateLabels[i].setAttribute("text-anchor", "middle");
+        }
+        if (valLabels[i]) {
+          const cx = Number(r.getAttribute("x") || 0) + Number(r.getAttribute("width") || 0) / 2;
+          valLabels[i].setAttribute("x", String(cx));
+          valLabels[i].setAttribute("y", String(Math.max(12, y - 5)));
+          valLabels[i].setAttribute("text-anchor", "middle");
+          valLabels[i].textContent = String(Math.round(v));
+        }
+      });
+    });
+  };
+  new MutationObserver(() => setTimeout(alignCharts, 150)).observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(alignCharts, 500);
+  setTimeout(alignCharts, 1800);
+})();
