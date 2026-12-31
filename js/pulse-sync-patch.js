@@ -1,6 +1,6 @@
 (() => {
-  if (window.__pulseSyncPatchV2) return;
-  window.__pulseSyncPatchV2 = true;
+  if (window.__pulseSyncPatchV1) return;
+  window.__pulseSyncPatchV1 = true;
 
   const PROJECT_REF = "aigtimkrxaguyvdegxnj";
   const cache = { viagens: null, abastecimentos: null, veiculos: null, oficina: null };
@@ -10,30 +10,12 @@
     return Number.isFinite(n) ? n : 0;
   };
 
-  const mirrorLocal = (key, arr) => {
-    try {
-      if (Array.isArray(arr) && arr.length > 0) {
-        localStorage.setItem(key, JSON.stringify(arr));
-      }
-    } catch (_) {}
-  };
-
   const captureJson = (url, data) => {
     if (!Array.isArray(data)) return;
-    if (url.includes("/rest/v1/viagens")) {
-      cache.viagens = data;
-      window.__fleetPulseViagensCache = data;
-      mirrorLocal("db_vg_v5", data);
-    } else if (url.includes("/rest/v1/abastecimentos")) {
-      cache.abastecimentos = data;
-      mirrorLocal("db_ab_v5", data);
-    } else if (url.includes("/rest/v1/veiculos")) {
-      cache.veiculos = data;
-      mirrorLocal("db_v_v5", data);
-    } else if (/\/rest\/v1\/(oficina|os|manutencoes)/.test(url)) {
-      cache.oficina = data;
-      mirrorLocal("db_mn_v5", data);
-    }
+    if (url.includes("/rest/v1/viagens")) cache.viagens = data;
+    else if (url.includes("/rest/v1/abastecimentos")) cache.abastecimentos = data;
+    else if (url.includes("/rest/v1/veiculos")) cache.veiculos = data;
+    else if (/\/rest\/v1\/(oficina|os|manutencoes)/.test(url)) cache.oficina = data;
   };
 
   const origFetch = window.fetch.bind(window);
