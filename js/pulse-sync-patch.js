@@ -134,3 +134,69 @@
   window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(hydratePulse, 120));
   setTimeout(hydratePulse, 1000);
 })();
+
+
+(() => {
+  if (window.__pulseRealSourcesWired) return;
+  window.__pulseRealSourcesWired = true;
+  const num = (v) => {
+    const n = Number(String(v ?? 0).replace(/[^0-9.,-]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const norm = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const readOs = () => {
+    try {
+      const raw = localStorage.getItem("bem_viver_oficina_os_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : []);
+    } catch { return []; }
+  };
+  const syncRealPulse = () => {
+    const vehicles = Array.isArray(window.__FLEET_VEICULOS__) ? window.__FLEET_VEICULOS__ : [];
+    const trips = Array.isArray(window.__FLEET_VIAGENS__) ? window.__FLEET_VIAGENS__ : (window.__fleetPulseViagensCache || []);
+    const fuels = Array.isArray(window.__FLEET_ABAST__) ? window.__FLEET_ABAST__ : [];
+    const osList = readOs();
+    const kmByPlate = {};
+    let totalKm = 0;
+    for (const t of trips) {
+      const kmIni = num(t.km_saida ?? t.km_inicial ?? t.hodometro_saida);
+      const kmFim = num(t.km_chegada ?? t.km_final ?? t.hodometro_chegada);
+      const dist = num(t.distancia_km ?? t.km_percorrido ?? (kmFim > kmIni ? kmFim - kmIni : 0));
+      const pl = norm(t.veiculo_placa || t.placa || t.veiculo_id);
+      if (dist > 0) { totalKm += dist; if (pl) kmByPlate[pl] = (kmByPlate[pl] || 0) + dist; }
+    }
+    let fuelCost = 0, fuelLiters = 0;
+    const litersByPlate = {};
+    for (const f of fuels) {
+      const l = num(f.litros ?? f.volume ?? f.quantidade);
+      const tot = num(f.total ?? f.valor_total ?? (l * num(f.valor_litro ?? f.preco_litro)));
+      const pl = norm(f.veiculo_placa || f.placa || f.veiculo_id);
+      fuelLiters += l; fuelCost += tot;
+      if (pl) litersByPlate[pl] = (litersByPlate[pl] || 0) + l;
+    }
+    let osCost = 0;
+    for (const o of osList) osCost += num(o.valor_total ?? o.custo_total ?? o.valor ?? o.custo);
+    window.__fleetPulseMetrics = {
+      vehiclesCount: vehicles.length, tripsCount: trips.length, totalKm,
+      fuelCount: fuels.length, fuelCost, fuelLiters, osCount: osList.length, osCost,
+      kmByPlate, litersByPlate
+    };
+    const textNodes = [...document.querySelectorAll("div, span, p, h1, h2, h3, strong, td")].filter((el) => el.children.length === 0);
+    for (const el of textNodes) {
+      const txt = (el.textContent || "").trim();
+      if (txt === "0.0 km" && totalKm > 0) el.textContent = `${totalKm.toFixed(1)} km`;
+      if (txt === "R$ 0.00" && fuelCost > 0 && el.closest(".card, [class*='card'], [class*='kpi']")?.textContent?.match(/combust/i)) {
+        el.textContent = `R$ ${fuelCost.toFixed(2)}`;
+      }
+      if (/^R\$ 0\.00 \(0\)$/.test(txt) && osList.length > 0) {
+        el.textContent = `R$ ${osCost.toFixed(2)} (${osList.length})`;
+      }
+    }
+  };
+  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(syncRealPulse, 150));
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, [role=tab]")) setTimeout(syncRealPulse, 250);
+  }, true);
+  setTimeout(syncRealPulse, 900);
+  setTimeout(syncRealPulse, 2200);
+})();
