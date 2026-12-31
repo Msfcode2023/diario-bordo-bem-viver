@@ -200,3 +200,65 @@
   setTimeout(syncRealPulse, 900);
   setTimeout(syncRealPulse, 2200);
 })();
+
+
+(() => {
+  if (window.__pulseDomHydratorV1) return;
+  window.__pulseDomHydratorV1 = true;
+  const num = (v) => {
+    const n = Number(String(v ?? 0).replace(/[^0-9.,-]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const plate = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const parseFooter = () => {
+    const bodyTxt = document.body ? document.body.innerText : "";
+    const kmMatch = bodyTxt.match(/Viagens:\s*\d+\s*\(([0-9.,]+)\s*km\)/i);
+    const totalKm = kmMatch ? num(kmMatch[1]) : 0;
+    const kmByPlate = {};
+    const litersByPlate = {};
+    const plates = ["SPV5D04", "SPV5D33", "SPW0J16", "SQB2D99"];
+    document.querySelectorAll("table tbody tr").forEach((tr) => {
+      const cells = [...tr.children].map((td) => (td.textContent || "").trim());
+      const rowTxt = cells.join(" ");
+      const plMatch = rowTxt.toUpperCase().match(/\b(SPV5D04|SPV5D33|SPW0J16|SQB2D99)\b/);
+      const pl = plMatch ? plate(plMatch[1]) : "";
+      const kmCell = cells.find((c) => /km/i.test(c) || /^\d+[.,]?\d*$/.test(c));
+      if (pl && kmCell) {
+        const v = num(kmCell);
+        if (v > 0 && v < 50000) kmByPlate[pl] = (kmByPlate[pl] || 0) + v;
+      }
+    });
+    return { totalKm, kmByPlate, litersByPlate, plates };
+  };
+  const applyHydration = () => {
+    const { totalKm, kmByPlate, plates } = parseFooter();
+    const m = window.__fleetPulseMetrics || {};
+    const effectiveKm = Math.max(totalKm, num(m.totalKm));
+    // 1) KPI KM percorrido
+    if (effectiveKm > 0) {
+      [...document.querySelectorAll("div, span, p, h1, h2, h3, strong")].forEach((el) => {
+        if (el.children.length === 0 && (el.textContent || "").trim() === "0.0 km") {
+          el.textContent = `${effectiveKm.toFixed(1)} km`;
+        }
+      });
+    }
+    // 2) Barras/colunas simples se existirem valores por placa
+    const maxKm = Math.max(1, ...plates.map((p) => kmByPlate[p] || 0));
+    plates.forEach((pl) => {
+      const val = kmByPlate[pl] || 0;
+      if (!val) return;
+      document.querySelectorAll("[data-plate], [data-veiculo]").forEach((node) => {
+        if (plate(node.getAttribute("data-plate") || node.getAttribute("data-veiculo")) === pl) {
+          if (node.style && "width" in node.style && node.className.match(/bar|fill|progress/i)) {
+            node.style.width = `${Math.min(100, (val / maxKm) * 100)}%`;
+          }
+        }
+      });
+    });
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, [role=tab]")) setTimeout(applyHydration, 300);
+  }, true);
+  setTimeout(applyHydration, 900);
+  setTimeout(applyHydration, 2400);
+})();
