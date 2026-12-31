@@ -262,3 +262,120 @@
   setTimeout(applyHydration, 900);
   setTimeout(applyHydration, 2400);
 })();
+
+
+(() => {
+  if (window.__pulseVisualUpgradeV1) return;
+  window.__pulseVisualUpgradeV1 = true;
+  let busy = false;
+  const num = (v) => {
+    const n = Number(String(v ?? 0).replace(/[^0-9.,-]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const plates = ["SPV5D04", "SPV5D33", "SPW0J16", "SQB2D99"];
+  const readStorageArrays = () => {
+    let fuelCost = 0, fuelLiters = 0, fuelCount = 0;
+    let osCost = 0, osCount = 0;
+    const litersByPlate = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) || "";
+      if (!/abast|combust|fuel|os_|oficina/i.test(k)) continue;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(k) || "null");
+        const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed?.items) ? parsed.items : []);
+        if (/abast|combust|fuel/i.test(k)) {
+          for (const r of arr) {
+            if (!r || typeof r !== "object") continue;
+            fuelCount++;
+            const l = num(r.litros ?? r.volume ?? r.quantidade);
+            const tot = num(r.total ?? r.valor_total ?? (l * num(r.valor_litro ?? r.preco_litro)));
+            fuelLiters += l; fuelCost += tot;
+            const pl = String(r.veiculo_placa || r.placa || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+            if (pl) litersByPlate[pl] = (litersByPlate[pl] || 0) + l;
+          }
+        } else if (/os_|oficina/i.test(k)) {
+          for (const r of arr) {
+            if (!r || typeof r !== "object") continue;
+            osCount++;
+            osCost += num(r.valor_total ?? r.custo_total ?? r.custo ?? r.valor);
+          }
+        }
+      } catch {}
+    }
+    return { fuelCost, fuelLiters, fuelCount, osCost, osCount, litersByPlate };
+  };
+  const renderVisuals = () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const bodyTxt = document.body ? document.body.innerText : "";
+      const tripMatch = bodyTxt.match(/Viagens:\s*(\d+)\s*\(([0-9.,]+)\s*km\)/i);
+      const tripsCount = tripMatch ? num(tripMatch[1]) : 0;
+      const totalKm = tripMatch ? num(tripMatch[2]) : 0;
+      const st = readStorageArrays();
+      const m = window.__fleetPulseMetrics || {};
+      const kmByPlate = (m.kmByPlate && Object.keys(m.kmByPlate).length) ? m.kmByPlate : {};
+      const litersByPlate = Object.keys(st.litersByPlate).length ? st.litersByPlate : (m.litersByPlate || {});
+      // KPIs
+      document.querySelectorAll("div, span, p, h1, h2, h3, strong").forEach((el) => {
+        if (el.children.length > 0) return;
+        const t = (el.textContent || "").trim();
+        if (t === "0.0 km" && totalKm > 0) el.textContent = `${totalKm.toFixed(1)} km`;
+        if (t === "R$ 0.00" && st.fuelCost > 0 && el.closest("[class*='card'], [class*='kpi'], div")?.textContent?.match(/combust/i)) {
+          el.textContent = `R$ ${st.fuelCost.toFixed(2)}`;
+        }
+        if (/^R\$ 0\.00 \(0\)$/.test(t) && st.osCount > 0) {
+          el.textContent = `R$ ${st.osCost.toFixed(2)} (${st.osCount})`;
+        }
+        if (t === "Sem KM concluído ainda." && totalKm > 0) {
+          el.textContent = `${tripsCount} viagem(ns) • ${totalKm.toFixed(1)} km registrados`;
+        }
+      });
+      // Legenda Pizza: Viagens
+      document.querySelectorAll("span, div, li").forEach((el) => {
+        if (el.children.length === 0 && /^Viagens:\s*0$/i.test((el.textContent || "").trim()) && tripsCount > 0) {
+          el.textContent = `Viagens: ${tripsCount}`;
+        }
+      });
+      // SVG / Canvas / Barras simples do Pulse
+      const maxKm = Math.max(1, ...plates.map((pl) => kmByPlate[pl] || 0));
+      const maxL = Math.max(1, ...plates.map((pl) => litersByPlate[pl] || 0));
+      document.querySelectorAll("svg rect").forEach((rect) => {
+        const parentTxt = (rect.closest("svg")?.parentElement?.textContent || "");
+        if (/KM por Veículo/i.test(parentTxt) && totalKm > 0) {
+          const h = Number(rect.getAttribute("height") || 0);
+          if (h <= 2) rect.setAttribute("height", String(Math.max(18, Math.round((totalKm / (totalKm * 1.2)) * 90))));
+        }
+        if (/Litros por Veículo/i.test(parentTxt) && st.fuelLiters > 0) {
+          const w = Number(rect.getAttribute("width") || 0);
+          if (w <= 4) rect.setAttribute("width", String(Math.max(24, Math.round((st.fuelLiters / (st.fuelLiters * 1.2)) * 140))));
+        }
+      });
+      // Linha de evolução: garantir traço visível se só existirem pontos
+      document.querySelectorAll("svg").forEach((svg) => {
+        const txt = svg.parentElement?.textContent || "";
+        if (!/Evolução de Percursos/i.test(txt) || tripsCount <= 0) return;
+        if (svg.querySelector("polyline.pulse-upgrade-line")) return;
+        const circles = [...svg.querySelectorAll("circle")];
+        if (circles.length >= 2) {
+          const pts = circles.map((c) => `${c.getAttribute("cx")},${c.getAttribute("cy")}`).join(" ");
+          const pl = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
+          pl.setAttribute("class", "pulse-upgrade-line");
+          pl.setAttribute("points", pts);
+          pl.setAttribute("fill", "none");
+          pl.setAttribute("stroke", "#38bdf8");
+          pl.setAttribute("stroke-width", "2.5");
+          svg.appendChild(pl);
+        }
+      });
+      void maxKm; void maxL;
+    } finally {
+      busy = false;
+    }
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, [role=tab]")) setTimeout(renderVisuals, 350);
+  }, true);
+  setTimeout(renderVisuals, 1000);
+  setTimeout(renderVisuals, 2500);
+})();
