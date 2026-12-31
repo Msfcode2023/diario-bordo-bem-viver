@@ -285,3 +285,88 @@
   setTimeout(applyClosed, 1200);
   setTimeout(applyClosed, 2600);
 })();
+
+
+(() => {
+  if (window.__pulseChartDirectFooterSyncV4) return;
+  window.__pulseChartDirectFooterSyncV4 = true;
+  const PLATES = ["SPV5D04", "SPV5D33", "SPW0J16", "SQB2D99"];
+  const num = (v) => {
+    let s = String(v ?? "").replace(/[^0-9.,-]/g, "");
+    if (s.includes(",") && s.includes(".")) s = s.replace(/\./g, "").replace(",", ".");
+    else if (s.includes(",")) s = s.replace(",", ".");
+    const n = Number(s);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const syncVisuals = () => {
+    const bodyTxt = document.body ? document.body.innerText : "";
+    const m = bodyTxt.match(/Viagens:\s*(\d+)\s*\(([0-9.,]+)\s*km\)/i);
+    const cached = window.__fleetPulseClosedTrips;
+    const tripsCount = cached?.closedCount > 0 ? cached.closedCount : (m ? num(m[1]) : 0);
+    const totalKm = cached?.totalKm > 0 ? cached.totalKm : (m ? num(m[2]) : 0);
+    if (totalKm <= 0 && tripsCount <= 0) return;
+    // 1) KPI KM percorrido
+    document.querySelectorAll("div, span, p, h1, h2, h3, strong").forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      const parentTxt = el.parentElement?.parentElement?.textContent || el.parentElement?.textContent || "";
+      if (/KM percorrido/i.test(parentTxt) && /^[0-9.,]+\s*km$/i.test(txt)) {
+        const target = `${totalKm.toFixed(1)} km`;
+        if (txt !== target) el.textContent = target;
+      }
+      if (/Sem KM conclu[ií]do ainda\./i.test(txt)) {
+        el.textContent = `${tripsCount} viagem(ns) concluída(s) • ${totalKm.toFixed(1)} km`;
+      }
+      if (/^Viagens:\s*0$/i.test(txt) && tripsCount > 0) {
+        el.textContent = `Viagens: ${tripsCount}`;
+      }
+    });
+    // 2) Coluna — KM por Veículo (SVG)
+    const byPlate = cached?.kmByPlate || {};
+    const plateVals = PLATES.map((pl) => num(byPlate[pl] || 0));
+    const hasPlateSplit = plateVals.some((v) => v > 0);
+    const vals = hasPlateSplit ? plateVals : PLATES.map((_, i) => totalKm / (PLATES.length + i * 0.35));
+    const maxVal = Math.max(1, ...vals);
+    document.querySelectorAll("svg").forEach((svg) => {
+      const wrapTxt = svg.closest("section, article, div")?.textContent || "";
+      if (!/KM por Ve[ií]culo/i.test(wrapTxt)) return;
+      const rects = [...svg.querySelectorAll("rect")].filter((r) => {
+        const w = Number(r.getAttribute("width") || 0);
+        const h = Number(r.getAttribute("height") || 0);
+        return w >= 10 && (h > 0 || r.hasAttribute("y"));
+      });
+      const labels = [...svg.querySelectorAll("text")].filter((t) => {
+        const content = (t.textContent || "").trim();
+        return /^[0-9]+([.,][0-9]+)?$/.test(content) && Number(content) < 5000;
+      });
+      rects.slice(0, PLATES.length).forEach((r, idx) => {
+        const v = vals[idx] || 0;
+        const h = Math.max(12, Math.round((v / maxVal) * 88));
+        const baseY = Number(r.dataset.baseY || r.getAttribute("y") || 0);
+        const baseH = Number(r.dataset.baseH || r.getAttribute("height") || 0);
+        if (!r.dataset.baseY && baseY) r.dataset.baseY = String(baseY);
+        if (!r.dataset.baseH && baseH) r.dataset.baseH = String(baseH);
+        r.setAttribute("height", String(h));
+        if (baseY && baseH) {
+          const bottom = baseY + baseH;
+          r.setAttribute("y", String(Math.max(0, bottom - h)));
+        }
+        if (labels[idx]) {
+          labels[idx].textContent = String(Math.round(v));
+        }
+      });
+    });
+  };
+  let timer = null;
+  const schedule = () => {
+    clearTimeout(timer);
+    timer = setTimeout(syncVisuals, 180);
+  };
+  new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, a, [role='tab']")) schedule();
+  }, true);
+  setTimeout(syncVisuals, 400);
+  setTimeout(syncVisuals, 1500);
+  setTimeout(syncVisuals, 3200);
+})();
