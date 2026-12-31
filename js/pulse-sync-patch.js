@@ -417,3 +417,103 @@
   setTimeout(polish, 1100);
   setTimeout(polish, 2600);
 })();
+
+
+(() => {
+  if (window.__pulseClosedTripsKmOnlyV1) return;
+  window.__pulseClosedTripsKmOnlyV1 = true;
+  const num = (v) => {
+    const n = Number(String(v ?? 0).replace(/[^0-9.,-]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const plate = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const plates = ["SPV5D04", "SPV5D33", "SPW0J16", "SQB2D99"];
+  const isClosedRow = (cells, rawTxt) => {
+    const low = rawTxt.toLowerCase();
+    if (low.includes("em_andamento") || low.includes("em aberto") || low.includes("aberta") || low.includes("sem chegada")) {
+      return false;
+    }
+    return low.includes("conclu") || low.includes("encerr") || low.includes("finaliz") || low.includes("chegada") || cells.some((c) => /\d{2}\/\d{2}\/\d{4}/.test(c) && cells.indexOf(c) >= 4);
+  };
+  const collectClosedTripsKm = () => {
+    const kmByPlate = {};
+    let closedCount = 0;
+    let totalKm = 0;
+    // 1) Prioridade: cache real de viagens se tiver status/km de chegada
+    const cache = Array.isArray(window.__FLEET_VIAGENS__) ? window.__FLEET_VIAGENS__ : [];
+    const closedFromCache = cache.filter((t) => {
+      if (!t || typeof t !== "object") return false;
+      const st = String(t.status || "").toLowerCase();
+      const hasEnd = Boolean(t.chegada_em || t.retorno_em || t.data_chegada || t.hora_chegada);
+      const isOpen = st.includes("andamento") || st.includes("aberto") || (!hasEnd && !/conclu|encerr|finaliz/.test(st));
+      return !isOpen;
+    });
+    if (closedFromCache.length > 0) {
+      for (const t of closedFromCache) {
+        const kmIni = num(t.km_saida ?? t.km_inicial ?? t.hodometro_saida);
+        const kmFim = num(t.km_chegada ?? t.km_final ?? t.hodometro_chegada);
+        const dist = num(t.distancia_km ?? t.km_percorrido ?? (kmFim > kmIni ? kmFim - kmIni : 0));
+        const pl = plate(t.veiculo_placa || t.placa || t.veiculo_id);
+        if (dist > 0) {
+          closedCount++;
+          totalKm += dist;
+          if (pl) kmByPlate[pl] = (kmByPlate[pl] || 0) + dist;
+        }
+      }
+      return { closedCount, totalKm, kmByPlate };
+    }
+    // 2) Fallback DOM: somente linhas de tabela encerradas
+    document.querySelectorAll("table tbody tr").forEach((tr) => {
+      const cells = [...tr.children].map((td) => (td.textContent || "").trim());
+      const rawTxt = cells.join(" | ");
+      if (!isClosedRow(cells, rawTxt)) return;
+      const plMatch = rawTxt.toUpperCase().match(/\b(SPV5D04|SPV5D33|SPW0J16|SQB2D99)\b/);
+      const pl = plMatch ? plate(plMatch[1]) : "";
+      const kmMatches = [...rawTxt.matchAll(/(?:km|dist[aâ]ncia)[^0-9]*([0-9]+(?:[.,][0-9]+)?)/gi)].map((m) => num(m[1]));
+      const dist = kmMatches.length ? kmMatches[kmMatches.length - 1] : 0;
+      if (dist > 0 && dist < 20000) {
+        closedCount++;
+        totalKm += dist;
+        if (pl) kmByPlate[pl] = (kmByPlate[pl] || 0) + dist;
+      }
+    });
+    return { closedCount, totalKm, kmByPlate };
+  };
+  const applyClosedOnly = () => {
+    const { closedCount, totalKm, kmByPlate } = collectClosedTripsKm();
+    window.__fleetPulseClosedKm = { closedCount, totalKm, kmByPlate };
+    // Substitui o 10425.0 km indevido pelo total de viagens encerradas
+    document.querySelectorAll("div, span, p, h1, h2, h3, strong").forEach((el) => {
+      if (el.children.length > 0) return;
+      const txt = (el.textContent || "").trim();
+      if (/^10425(\.0)?\s*km$/i.test(txt) || /^[0-9.,]+\s*km$/i.test(txt)) {
+        const cardTxt = el.closest("[class*='card'], [class*='kpi'], div")?.textContent || "";
+        if (/KM percorrido/i.test(cardTxt)) el.textContent = `${totalKm.toFixed(1)} km`;
+      }
+      if (/viagem\(ns\)\s*•\s*[0-9.,]+\s*km registrados/i.test(txt)) {
+        el.textContent = closedCount > 0 ? `${closedCount} viagem(ns) encerrada(s) • ${totalKm.toFixed(1)} km` : "Sem KM concluído ainda.";
+      }
+    });
+    // Ajusta barras e rótulos da coluna KM por veículo
+    const maxKm = Math.max(1, ...plates.map((pl) => kmByPlate[pl] || 0));
+    document.querySelectorAll("svg").forEach((svg) => {
+      const cardTxt = svg.parentElement?.textContent || "";
+      if (!/KM por Veículo/i.test(cardTxt)) return;
+      const rects = [...svg.querySelectorAll("rect")];
+      const texts = [...svg.querySelectorAll("text")].filter((t) => /^[0-9]+$/.test((t.textContent || "").trim()));
+      plates.forEach((pl, idx) => {
+        const v = kmByPlate[pl] || 0;
+        if (rects[idx]) {
+          const h = totalKm > 0 ? Math.max(2, Math.round((v / maxKm) * 90)) : 0;
+          rects[idx].setAttribute("height", String(h));
+        }
+        if (texts[idx]) texts[idx].textContent = String(Math.round(v));
+      });
+    });
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, [role=tab]")) setTimeout(applyClosedOnly, 400);
+  }, true);
+  setTimeout(applyClosedOnly, 1300);
+  setTimeout(applyClosedOnly, 2800);
+})();
