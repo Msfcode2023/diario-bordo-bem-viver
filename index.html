@@ -5078,46 +5078,45 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
       "<script id="guard-viagens-lock-and-qr">
 (() => {
-  const norm = (s) => String(s || '').trim().toUpperCase();
+  const norm = (s) => String(s || "").trim().toUpperCase();
   const getOpenPlates = () => {
     const set = new Set();
     const sources = [];
     if (Array.isArray(window.__fleetPulseViagensCache)) sources.push(...window.__fleetPulseViagensCache);
-    try { if (typeof loadLocalTrips === 'function') sources.push(...(loadLocalTrips() || [])); } catch (_) {}
+    try { if (typeof loadLocalTrips === "function") sources.push(...(loadLocalTrips() || [])); } catch (_) {}
     for (const v of sources) {
-      const st = String(v?.status || '').toLowerCase();
-      const closed = Boolean(v?.retorno_em || v?.chegada_em || v?.data_chegada) || st === 'concluida' || st === 'finalizada' || st === 'fechada';
-      if (!closed) {
-        [v?.veiculo_placa, v?.placa, v?.veiculo_codigo, v?.codigo].forEach(k => { if (k) set.add(norm(k)); });
+      const st = String(v && v.status || "").toLowerCase();
+      const closed = Boolean((v && (v.retorno_em || v.chegada_em || v.data_chegada)) || st === "concluida" || st === "finalizada" || st === "fechada");
+      if (!closed && v) {
+        [v.veiculo_placa, v.placa, v.veiculo_codigo, v.codigo].forEach((k) => { if (k) set.add(norm(k)); });
       }
     }
     return set;
   };
   const applyGuards = () => {
-    // Esconde blocos cujo título/conteúdo seja apenas QR dentro da aba de viagens
-    document.querySelectorAll('.card, .panel, section, div').forEach((el) => {
-      if (el.closest('#pulseRoot, [data-tab="pulse"]')) return;
-      const txt = (el.textContent || '').trim();
+    document.querySelectorAll(".card, .panel, section, div").forEach((el) => {
+      if (el.closest("#pulseRoot, [data-tab=\"pulse\"]")) return;
+      const txt = (el.textContent || "").trim();
       if (/^(qr\s*code|ler\s*qr|gerar\s*qr|qr\s*do\s*ve[ií]culo)/i.test(txt) && txt.length < 180) {
-        el.style.setProperty('display', 'none', 'important');
+        el.style.setProperty("display", "none", "important");
       }
     });
-    // Bloqueia veículos em percurso no select de Registrar Saída
     const openPlates = getOpenPlates();
-    document.querySelectorAll('select').forEach((sel) => {
-      const ctx = (sel.id + ' ' + sel.name + ' ' + (sel.closest('.card,form,section')?.textContent || '')).toLowerCase();
-      if (!ctx.includes('saída') && !ctx.includes('saida')) return;
-      if (ctx.includes('chegada') || ctx.includes('retorno')) return;
+    document.querySelectorAll("select").forEach((sel) => {
+      const parentText = sel.closest(".card, form, section") ? sel.closest(".card, form, section").textContent : "";
+      const ctx = (sel.id + " " + sel.name + " " + parentText).toLowerCase();
+      if (!ctx.includes("saída") && !ctx.includes("saida")) return;
+      if (ctx.includes("chegada") || ctx.includes("retorno")) return;
       for (const opt of sel.options) {
         if (!opt.value) continue;
-        const match = [...openPlates].some(p => norm(opt.textContent).includes(p) || norm(opt.value) === p);
+        const match = Array.from(openPlates).some((p) => norm(opt.textContent).includes(p) || norm(opt.value) === p);
         opt.disabled = match;
-        if (match && sel.value === opt.value) sel.value = '';
+        if (match && sel.value === opt.value) sel.value = "";
       }
     });
   };
-  document.addEventListener('DOMContentLoaded', () => { applyGuards(); setInterval(applyGuards, 1200); });
-  window.addEventListener('fleetpulse:pulse-refresh', () => setTimeout(applyGuards, 200));
+  document.addEventListener("DOMContentLoaded", () => { applyGuards(); setInterval(applyGuards, 1200); });
+  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(applyGuards, 200));
 })();
 </script>
 </body></html>"
