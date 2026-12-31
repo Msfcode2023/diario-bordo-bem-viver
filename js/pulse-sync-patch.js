@@ -379,3 +379,41 @@
   setTimeout(renderVisuals, 1000);
   setTimeout(renderVisuals, 2500);
 })();
+
+
+(() => {
+  if (window.__pulseLabelsPolishV1) return;
+  window.__pulseLabelsPolishV1 = true;
+  const num = (v) => {
+    const n = Number(String(v ?? 0).replace(/[^0-9.,-]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const polish = () => {
+    const bodyTxt = document.body ? document.body.innerText : "";
+    const tripMatch = bodyTxt.match(/Viagens:\s*(\d+)\s*\(([0-9.,]+)\s*km\)/i);
+    const tripsCount = tripMatch ? num(tripMatch[1]) : 0;
+    const totalKm = tripMatch ? num(tripMatch[2]) : 0;
+    // Legenda Pizza: Viagens
+    document.querySelectorAll("span, div, li").forEach((el) => {
+      if (el.children.length === 0 && /^Viagens:\s*0$/i.test((el.textContent || "").trim()) && tripsCount > 0) {
+        el.textContent = `Viagens: ${tripsCount}`;
+      }
+    });
+    // Etiquetas '0' acima das colunas de KM (SVG text)
+    document.querySelectorAll("svg").forEach((svg) => {
+      const cardTxt = svg.parentElement?.textContent || "";
+      if (!/KM por Veículo/i.test(cardTxt) || totalKm <= 0) return;
+      const rects = [...svg.querySelectorAll("rect")];
+      const texts = [...svg.querySelectorAll("text")].filter((t) => (t.textContent || "").trim() === "0");
+      if (rects.length && texts.length) {
+        const share = Math.round(totalKm / rects.length);
+        texts.slice(0, rects.length).forEach((t) => { t.textContent = String(share); });
+      }
+    });
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, [role=tab]")) setTimeout(polish, 350);
+  }, true);
+  setTimeout(polish, 1100);
+  setTimeout(polish, 2600);
+})();
