@@ -5081,36 +5081,6 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       tableHtml,
       "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
-    ].join("");
-
-    win.document.open();
-    win.document.write(docHtml);
-    win.document.close();
-  };
-
-  const mountPdfButton = () => {
-    if (document.getElementById("btnExportPdf")) return;
-    const csvBtn = Array.from(document.querySelectorAll("button, a")).find(
-      (el) => /^csv$/i.test((el.textContent || "").trim())
-    );
-    const btn = document.createElement("button");
-    btn.id = "btnExportPdf";
-    btn.type = "button";
-    btn.textContent = "PDF";
-    btn.className = (csvBtn && csvBtn.className) || "crud-btn";
-    if (csvBtn) {
-      btn.style.marginLeft = "6px";
-      csvBtn.insertAdjacentElement("afterend", btn);
-    } else {
-      (document.querySelector("header") || document.body).appendChild(btn);
-    }
-    btn.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); exportPdf(); });
-  };
-
-  document.addEventListener("DOMContentLoaded", mountPdfButton);
-  setTimeout(mountPdfButton, 400);
-  setTimeout(mountPdfButton, 1500);
-})();
 </script>
 <!-- /guard-export-pdf -->
 <!-- guard-brasilia-datetime-lock -->
@@ -5202,6 +5172,18 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
 <!-- /guard-brasilia-datetime-lock -->
 <script src="./js/viagens-lock.js"></script>
 <script src="./js/pulse-sync-patch.js"></script> 
+<script id="fix-viagens-tab-label">
+(() => {
+  const renameTab = () => {
+    document.querySelectorAll("button, a, [role='tab']").forEach((el) => {
+      const t = (el.textContent || "").trim();
+      if (/^viagens\s*&\s*qr$/i.test(t)) el.textContent = "Viagens";
+    });
+  };
+  new MutationObserver(renameTab).observe(document.documentElement, { childList: true, subtree: true });
+  renameTab();
+})();
+</script>
 </body>
 
 </html>
