@@ -869,6 +869,11 @@
   [data-tab-panel="viagens"] [class*="qr" i],
   #qrPanel, #qrSection, .qr-card, .qr-box { display: none !important; }
 </style>
+<style id="hide-qr-viagens-dom">
+  [data-tab="viagens"] [class*="qr" i], [data-tab="viagens"] [id*="qr" i],
+  #tab-viagens [class*="qr" i], #tab-viagens [id*="qr" i],
+  .qr-section, .qr-panel, .qr-generator, .qr-reader, #qrCodeCard, #qrArea { display: none !important; }
+</style>
 </head>
 
 <body>
@@ -2971,7 +2976,20 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
 
       const custoComb = abast.reduce((s, a) => s + (Number(a.valor_total) || (Number(a.litros)||0)*(Number(a.valor_litro)||0)), 0);
       const custoOS = osList.reduce((s, o) => s + (Number(o.custo) || 0), 0);
-      const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
+      
+const __normKmTrip = (t) => {
+  const ini = Number(t?.km_saida ?? t?.kmInicial ?? NaN);
+  const fim = Number(t?.km_chegada ?? t?.km_retorno ?? t?.kmFinal ?? NaN);
+  if (!Number.isFinite(ini) || !Number.isFinite(fim)) return 0;
+  return Math.max(0, fim - ini);
+};
+const __matchTripVehicle = (t, v) => {
+  const keys = [v?.id, v?.codigo, v?.placa].filter(Boolean).map(x => String(x).trim().toUpperCase());
+  const tKeys = [t?.veiculo_id, t?.vehicle_id, t?.veiculo_codigo, t?.veiculo_placa, t?.placa].filter(Boolean).map(x => String(x).trim().toUpperCase());
+  return tKeys.some(k => keys.includes(k));
+};
+
+const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       const litMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       let totalKm = 0;
 
@@ -5058,7 +5076,51 @@ if (typeof supabase !== "undefined" && supabase?.auth?.onAuthStateChange) {
       tableHtml,
       "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
-      "</body></html>"
+      "<script id="guard-viagens-lock-and-qr">
+(() => {
+  const norm = (s) => String(s || '').trim().toUpperCase();
+  const getOpenPlates = () => {
+    const set = new Set();
+    const sources = [];
+    if (Array.isArray(window.__fleetPulseViagensCache)) sources.push(...window.__fleetPulseViagensCache);
+    try { if (typeof loadLocalTrips === 'function') sources.push(...(loadLocalTrips() || [])); } catch (_) {}
+    for (const v of sources) {
+      const st = String(v?.status || '').toLowerCase();
+      const closed = Boolean(v?.retorno_em || v?.chegada_em || v?.data_chegada) || st === 'concluida' || st === 'finalizada' || st === 'fechada';
+      if (!closed) {
+        [v?.veiculo_placa, v?.placa, v?.veiculo_codigo, v?.codigo].forEach(k => { if (k) set.add(norm(k)); });
+      }
+    }
+    return set;
+  };
+  const applyGuards = () => {
+    // Esconde blocos cujo título/conteúdo seja apenas QR dentro da aba de viagens
+    document.querySelectorAll('.card, .panel, section, div').forEach((el) => {
+      if (el.closest('#pulseRoot, [data-tab="pulse"]')) return;
+      const txt = (el.textContent || '').trim();
+      if (/^(qr\s*code|ler\s*qr|gerar\s*qr|qr\s*do\s*ve[ií]culo)/i.test(txt) && txt.length < 180) {
+        el.style.setProperty('display', 'none', 'important');
+      }
+    });
+    // Bloqueia veículos em percurso no select de Registrar Saída
+    const openPlates = getOpenPlates();
+    document.querySelectorAll('select').forEach((sel) => {
+      const ctx = (sel.id + ' ' + sel.name + ' ' + (sel.closest('.card,form,section')?.textContent || '')).toLowerCase();
+      if (!ctx.includes('saída') && !ctx.includes('saida')) return;
+      if (ctx.includes('chegada') || ctx.includes('retorno')) return;
+      for (const opt of sel.options) {
+        if (!opt.value) continue;
+        const match = [...openPlates].some(p => norm(opt.textContent).includes(p) || norm(opt.value) === p);
+        opt.disabled = match;
+        if (match && sel.value === opt.value) sel.value = '';
+      }
+    });
+  };
+  document.addEventListener('DOMContentLoaded', () => { applyGuards(); setInterval(applyGuards, 1200); });
+  window.addEventListener('fleetpulse:pulse-refresh', () => setTimeout(applyGuards, 200));
+})();
+</script>
+</body></html>"
     ].join("");
 
     win.document.open();
