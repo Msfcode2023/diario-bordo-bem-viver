@@ -5076,50 +5076,7 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       tableHtml,
       "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
-      "<script id="guard-viagens-lock-and-qr">
-(() => {
-  const norm = (s) => String(s || "").trim().toUpperCase();
-  const getOpenPlates = () => {
-    const set = new Set();
-    const sources = [];
-    if (Array.isArray(window.__fleetPulseViagensCache)) sources.push(...window.__fleetPulseViagensCache);
-    try { if (typeof loadLocalTrips === "function") sources.push(...(loadLocalTrips() || [])); } catch (_) {}
-    for (const v of sources) {
-      const st = String(v && v.status || "").toLowerCase();
-      const closed = Boolean((v && (v.retorno_em || v.chegada_em || v.data_chegada)) || st === "concluida" || st === "finalizada" || st === "fechada");
-      if (!closed && v) {
-        [v.veiculo_placa, v.placa, v.veiculo_codigo, v.codigo].forEach((k) => { if (k) set.add(norm(k)); });
-      }
-    }
-    return set;
-  };
-  const applyGuards = () => {
-    document.querySelectorAll(".card, .panel, section, div").forEach((el) => {
-      if (el.closest("#pulseRoot, [data-tab=\"pulse\"]")) return;
-      const txt = (el.textContent || "").trim();
-      if (/^(qr\s*code|ler\s*qr|gerar\s*qr|qr\s*do\s*ve[ií]culo)/i.test(txt) && txt.length < 180) {
-        el.style.setProperty("display", "none", "important");
-      }
-    });
-    const openPlates = getOpenPlates();
-    document.querySelectorAll("select").forEach((sel) => {
-      const parentText = sel.closest(".card, form, section") ? sel.closest(".card, form, section").textContent : "";
-      const ctx = (sel.id + " " + sel.name + " " + parentText).toLowerCase();
-      if (!ctx.includes("saída") && !ctx.includes("saida")) return;
-      if (ctx.includes("chegada") || ctx.includes("retorno")) return;
-      for (const opt of sel.options) {
-        if (!opt.value) continue;
-        const match = Array.from(openPlates).some((p) => norm(opt.textContent).includes(p) || norm(opt.value) === p);
-        opt.disabled = match;
-        if (match && sel.value === opt.value) sel.value = "";
-      }
-    });
-  };
-  document.addEventListener("DOMContentLoaded", () => { applyGuards(); setInterval(applyGuards, 1200); });
-  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(applyGuards, 200));
-})();
-</script>
-</body></html>"
+      "</body></html>"
     ].join("");
 
     win.document.open();
