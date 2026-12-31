@@ -5081,9 +5081,10 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       tableHtml,
       "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
+  ].join("\n");
+  };
+})();
 </script>
-<!-- /guard-export-pdf -->
-<!-- guard-brasilia-datetime-lock -->
 <script>
 (() => {
   if (window.__brasiliaDateLock) return;
@@ -5167,7 +5168,7 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
   });
   setTimeout(start, 400);
   setTimeout(start, 1500);
-})();,
+})();
 </script>
 <!-- /guard-brasilia-datetime-lock -->
 <script src="./js/viagens-lock.js"></script>
@@ -5187,24 +5188,3 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
 </body>
 
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
