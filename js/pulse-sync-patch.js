@@ -72,3 +72,65 @@
   window.addEventListener("fleetpulse:pulse-refresh", scheduleSync);
   document.addEventListener("DOMContentLoaded", () => setTimeout(scheduleSync, 500));
 })();
+
+(() => {
+  if (window.__pulseChartsBridgeInstalled) return;
+  window.__pulseChartsBridgeInstalled = true;
+  const num = (v) => {
+    const n = Number(String(v ?? 0).replace(/[^0-9.,-]/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const plate = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const hydratePulse = () => {
+    const trips = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
+    const fuels = Array.isArray(window.__fleetPulseAbastCache) ? window.__fleetPulseAbastCache : (window.__FLEET_ABASTECIMENTOS__ || []);
+    const osList = Array.isArray(window.__fleetPulseOsCache) ? window.__fleetPulseOsCache : (window.__FLEET_OS__ || []);
+    const kmByPlate = {};
+    let totalKm = 0;
+    for (const t of trips) {
+      const kmIni = num(t.km_saida ?? t.km_inicial ?? t.hodometro_saida);
+      const kmFim = num(t.km_chegada ?? t.km_final ?? t.hodometro_chegada);
+      const dist = num(t.distancia_km ?? t.km_percorrido ?? (kmFim > kmIni ? kmFim - kmIni : 0));
+      const pl = plate(t.veiculo_placa || t.placa || t.veiculo_id);
+      if (dist > 0) {
+        totalKm += dist;
+        if (pl) kmByPlate[pl] = (kmByPlate[pl] || 0) + dist;
+      }
+    }
+    let fuelCost = 0;
+    const litersByPlate = {};
+    for (const f of fuels) {
+      const litros = num(f.litros ?? f.volume ?? f.quantidade);
+      const total = num(f.valor_total ?? f.total ?? (litros * num(f.preco_litro ?? f.valor_litro)));
+      const pl = plate(f.veiculo_placa || f.placa || f.veiculo_id);
+      fuelCost += total;
+      if (pl) litersByPlate[pl] = (litersByPlate[pl] || 0) + litros;
+    }
+    let osCost = 0;
+    for (const o of osList) {
+      osCost += num(o.valor_total ?? o.custo_total ?? o.valor ?? o.custo);
+    }
+    window.__fleetPulseMetrics = {
+      tripsCount: trips.length,
+      totalKm,
+      fuelCost,
+      osCost,
+      osCount: osList.length,
+      kmByPlate,
+      litersByPlate
+    };
+    const pulseTab = document.getElementById("tabPulse") || document.querySelector("[data-tab='pulse'], #pulseSection");
+    if (pulseTab && pulseTab.offsetParent !== null) {
+      document.querySelectorAll("*").forEach((el) => {
+        if (el.children.length > 0) return;
+        const txt = (el.textContent || "").trim();
+        if (txt === "0.0 km" && totalKm > 0) el.textContent = `${totalKm.toFixed(1)} km`;
+        if (txt === "R$ 0.00" && el.closest(".card, .kpi, [class*='kpi']") && /combust/i.test(el.parentElement?.textContent || "") && fuelCost > 0) {
+          el.textContent = `R$ ${fuelCost.toFixed(2)}`;
+        }
+      });
+    }
+  };
+  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(hydratePulse, 120));
+  setTimeout(hydratePulse, 1000);
+})();
