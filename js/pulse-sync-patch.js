@@ -232,3 +232,56 @@
   setTimeout(syncPulse, 1000);
   setTimeout(syncPulse, 2500);
 })();
+
+
+(() => {
+  if (window.__pulseClosedTripsArrowsV1) return;
+  window.__pulseClosedTripsArrowsV1 = true;
+  const num = (v) => {
+    const n = Number(String(v ?? "").replace(/[^0-9.,-]/g, "").replace(/\.(?=.*\.)/g, "").replace(",", "."));
+    return Number.isFinite(n) ? n : 0;
+  };
+  const calcClosedFromTable = () => {
+    const kmByPlate = {};
+    let closedCount = 0;
+    let totalKm = 0;
+    document.querySelectorAll("table tbody tr").forEach((tr) => {
+      const txt = (tr.innerText || tr.textContent || "").replace(/\s+/g, " ").trim();
+      if (!txt) return;
+      if (/\bem_andamento\b|\bem aberto\b/i.test(txt)) return;
+      if (!/\bconclu[ií]da\b|\bencerrada\b|\bfinalizada\b/i.test(txt)) return;
+      const arrowMatch = txt.match(/(\d[\d.,]*)\s*(?:→|->|➔|⇒)\s*(\d[\d.,]*)/);
+      if (!arrowMatch) return;
+      const ini = num(arrowMatch[1]);
+      const fim = num(arrowMatch[2]);
+      if (fim <= ini || (fim - ini) > 20000) return;
+      const diff = fim - ini;
+      const plateMatch = txt.toUpperCase().match(/\b[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\b/);
+      closedCount++;
+      totalKm += diff;
+      if (plateMatch) kmByPlate[plateMatch[0]] = (kmByPlate[plateMatch[0]] || 0) + diff;
+    });
+    return { closedCount, totalKm, kmByPlate };
+  };
+  const applyClosed = () => {
+    const res = calcClosedFromTable();
+    if (res.closedCount === 0) return;
+    window.__fleetPulseClosedTrips = res;
+    document.querySelectorAll("div, span, p, h1, h2, h3, strong").forEach((el) => {
+      if (el.children.length > 0) return;
+      const t = (el.textContent || "").trim();
+      const ctx = el.closest("[class*='card'], [class*='kpi'], section, div")?.textContent || "";
+      if (/KM percorrido/i.test(ctx) && /^[0-9.,]+\s*km$/i.test(t)) {
+        el.textContent = `${res.totalKm.toFixed(1)} km`;
+      }
+      if (/Sem KM conclu[ií]do ainda\.|viagem\(ns\)/i.test(t) && /KM por ve[ií]culo/i.test(ctx)) {
+        el.textContent = `${res.closedCount} viagem(ns) concluída(s) • ${res.totalKm.toFixed(1)} km`;
+      }
+    });
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target && e.target.closest && e.target.closest("button, a, [role='tab']")) setTimeout(applyClosed, 400);
+  }, true);
+  setTimeout(applyClosed, 1200);
+  setTimeout(applyClosed, 2600);
+})();
