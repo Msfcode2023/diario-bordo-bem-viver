@@ -5076,42 +5076,7 @@ const kmMap = Object.fromEntries(veiculos.map(v => [v.codigo || v.id, 0]));
       tableHtml,
       "<div class='footer'><span>Bem Viver • Fleet Pulse</span><span>Gerado em " + nowStr + "</span></div>",
       "<script>var l=document.getElementById('fpLogo');if(l){l.onerror=function(){this.style.display='none';};}setTimeout(()=>window.print(),250);<\/script>",
-      "<script id="inline-vg-lock">
-(() => {
-  const norm = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-  const sync = () => {
-    const sel = document.getElementById("vgVeiculoSaida");
-    if (!sel) return;
-    const open = new Set();
-    document.querySelectorAll("table tr").forEach((tr) => {
-      const txt = (tr.textContent || "").toLowerCase();
-      if (!txt.includes("em_andamento") && !txt.includes("em aberto")) return;
-      const m = (tr.textContent || "").toUpperCase().match(/\b[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\b/g);
-      if (m) m.forEach((k) => open.add(norm(k)));
-    });
-    const cache = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
-    for (const t of cache) {
-      const st = String((t && t.status) || "").toLowerCase();
-      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada";
-      if (!closed && t) [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].forEach((k) => { const n = norm(k); if (n) open.add(n); });
-    }
-    for (const opt of sel.options) {
-      if (!opt.value) continue;
-      const vk = norm(opt.value), tk = norm(opt.textContent);
-      const locked = Array.from(open).some((k) => k && (vk === k || (k.length >= 5 && tk.includes(k))));
-      if (locked) {
-        opt.disabled = true;
-        const base = String(opt.dataset.base || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
-        opt.dataset.base = base;
-        opt.textContent = `${base} (Em percurso)`;
-        if (sel.value === opt.value) sel.value = "";
-      }
-    }
-  };
-  setInterval(sync, 500);
-})();
-</script>
-</body></html>"
+      "</body></html>"
     ].join("");
 
     win.document.open();
