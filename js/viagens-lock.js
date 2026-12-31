@@ -140,116 +140,13 @@
   };
 })();
 
+
 (() => {
+  if (window.__viagensSafeLockInstalled) return;
+  window.__viagensSafeLockInstalled = true;
   const norm = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-  const getOpenTrips = () => {
-    const arr = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
-    return arr.filter((t) => {
-      const st = String((t && t.status) || "").toLowerCase();
-      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada" || st === "fechada";
-      return !closed;
-    });
-  };
-  const getOpenKeys = () => {
-    const keys = new Set();
-    for (const t of getOpenTrips()) {
-      [t.veiculo_id, t.vehicle_id, t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].forEach((k) => {
-        const n = norm(k);
-        if (n) keys.add(n);
-      });
-    }
-    return keys;
-  };
-  const applyLockToSalidaSelect = () => {
-    const sel = document.getElementById("vgVeiculoSaida");
-    if (!sel) return;
-    const openKeys = getOpenKeys();
-    for (const opt of sel.options) {
-      if (!opt.value) continue;
-      const valKey = norm(opt.value);
-      const txtKey = norm(opt.textContent);
-      const isOpen = Array.from(openKeys).some((k) => (valKey && valKey === k) || (k.length >= 5 && txtKey.includes(k)));
-      opt.disabled = isOpen;
-      const baseTxt = String(opt.dataset.baseLabel || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
-      opt.dataset.baseLabel = baseTxt;
-      opt.textContent = isOpen ? `${baseTxt} (Em percurso)` : baseTxt;
-      if (isOpen && sel.value === opt.value) {
-        sel.value = "";
-        sel.dispatchEvent(new Event("change", { bubbles: true }));
-      }
-    }
-  };
-  document.addEventListener("submit", (ev) => {
-    const form = ev.target;
-    if (!form || !form.querySelector || !form.querySelector("#vgVeiculoSaida")) return;
-    const sel = form.querySelector("#vgVeiculoSaida");
-    const openKeys = getOpenKeys();
-    const valKey = norm(sel && sel.value);
-    const txtKey = norm(sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].textContent);
-    const blocked = Boolean(valKey) && Array.from(openKeys).some((k) => (valKey === k) || (k.length >= 5 && txtKey.includes(k)));
-    if (blocked) {
-      ev.preventDefault();
-      ev.stopImmediatePropagation();
-      alert("Bloqueado: este veículo já possui viagem em andamento. Registe a chegada primeiro.");
-    }
-  }, true);
-  const start = () => {
-    applyLockToSalidaSelect();
-    setInterval(applyLockToSalidaSelect, 600);
-  };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
-  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(applyLockToSalidaSelect, 100));
-})();
-
-
-(() => {
-  const normPlate = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
-  const getTableOpenPlates = () => {
-    const plates = new Set();
-    document.querySelectorAll("table tbody tr, tr").forEach((tr) => {
-      const txt = (tr.textContent || "").toLowerCase();
-      if (!txt.includes("em_andamento") && !txt.includes("em aberto")) return;
-      const m = (tr.textContent || "").toUpperCase().match(/\b[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\b/g);
-      if (m) m.forEach((p) => plates.add(normPlate(p)));
-    });
-    return plates;
-  };
-  const syncTableAndCacheLock = () => {
-    const sel = document.getElementById("vgVeiculoSaida");
-    if (!sel) return;
-    const openPlates = getTableOpenPlates();
-    const cache = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
-    for (const t of cache) {
-      const st = String((t && t.status) || "").toLowerCase();
-      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada";
-      if (!closed && t) {
-        [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].forEach((k) => {
-          const n = normPlate(k);
-          if (n) openPlates.add(n);
-        });
-      }
-    }
-    for (const opt of sel.options) {
-      if (!opt.value) continue;
-      const valKey = normPlate(opt.value);
-      const txtKey = normPlate(opt.textContent);
-      const blocked = Array.from(openPlates).some((k) => k && ((valKey === k) || (k.length >= 5 && txtKey.includes(k))));
-      if (blocked) {
-        opt.disabled = true;
-        const base = String(opt.dataset.baseLabel || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
-        opt.dataset.baseLabel = base;
-        opt.textContent = `${base} (Em percurso)`;
-        if (sel.value === opt.value) sel.value = "";
-      }
-    }
-  };
-  setInterval(syncTableAndCacheLock, 500);
-})();
-
-
-(() => {
-  const norm = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  let busy = false;
+  let timer = null;
   const collectOpenPlates = () => {
     const set = new Set();
     document.querySelectorAll("table tr").forEach((tr) => {
@@ -271,38 +168,36 @@
     }
     return set;
   };
-  const lockSelect = () => {
-    const sel = document.getElementById("vgVeiculoSaida");
-    if (!sel) return;
-    const open = collectOpenPlates();
-    for (const opt of sel.options) {
-      if (!opt.value) continue;
-      const vk = norm(opt.value);
-      const tk = norm(opt.textContent);
-      const blocked = Array.from(open).some((pKey) => pKey && (vk === pKey || (pKey.length >= 5 && tk.includes(pKey))));
-      if (blocked) {
-        opt.disabled = true;
-        opt.setAttribute("disabled", "disabled");
-        const base = String(opt.dataset.baseLabel || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
-        opt.dataset.baseLabel = base;
-        if (!opt.textContent.includes("(Em percurso)")) opt.textContent = `${base} (Em percurso)`;
-        if (sel.value === opt.value) {
-          sel.value = "";
-          sel.dispatchEvent(new Event("change", { bubbles: true }));
+  const lockSelectOnce = () => {
+    if (busy) return;
+    busy = true;
+    try {
+      const sel = document.getElementById("vgVeiculoSaida");
+      if (!sel) return;
+      const open = collectOpenPlates();
+      for (const opt of sel.options) {
+        if (!opt.value) continue;
+        const vk = norm(opt.value);
+        const tk = norm(opt.textContent);
+        const blocked = Array.from(open).some((pKey) => pKey && (vk === pKey || (pKey.length >= 5 && tk.includes(pKey))));
+        if (blocked && !opt.disabled) {
+          opt.disabled = true;
+          const base = String(opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
+          opt.textContent = `${base} (Em percurso)`;
+          if (sel.value === opt.value) sel.value = "";
         }
       }
+    } finally {
+      busy = false;
     }
   };
-  const attach = () => {
-    lockSelect();
-    const sel = document.getElementById("vgVeiculoSaida");
-    if (sel && !sel.dataset.lockObserved) {
-      sel.dataset.lockObserved = "1";
-      new MutationObserver(lockSelect).observe(sel, { childList: true, subtree: true, attributes: true });
-    }
+  const scheduleLock = () => {
+    clearTimeout(timer);
+    timer = setTimeout(lockSelectOnce, 250);
   };
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", attach);
-  else attach();
-  new MutationObserver(attach).observe(document.body || document.documentElement, { childList: true, subtree: true });
-  setInterval(lockSelect, 700);
+  document.addEventListener("DOMContentLoaded", scheduleLock);
+  document.addEventListener("click", scheduleLock, true);
+  window.addEventListener("fleetpulse:pulse-refresh", scheduleLock);
+  setTimeout(lockSelectOnce, 800);
+  setTimeout(lockSelectOnce, 2200);
 })();
