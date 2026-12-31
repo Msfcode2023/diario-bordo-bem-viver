@@ -146,3 +146,29 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+(() => {
+  if (window.__pulsePdfButtonV1) return;
+  window.__pulsePdfButtonV1 = true;
+  const mountPdf = () => {
+    if (document.getElementById("btnExportPdf")) return;
+    const csvBtn = Array.from(document.querySelectorAll("button, a")).find((el) => /^csv$/i.test((el.textContent || "").trim()));
+    if (!csvBtn) return;
+    const btn = document.createElement("button");
+    btn.id = "btnExportPdf";
+    btn.type = "button";
+    btn.textContent = "PDF";
+    btn.className = csvBtn.className || "";
+    btn.style.marginLeft = "6px";
+    btn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof window.exportPdf === "function") window.exportPdf();
+      else window.print();
+    });
+    csvBtn.insertAdjacentElement("afterend", btn);
+  };
+  new MutationObserver(mountPdf).observe(document.documentElement, { childList: true, subtree: true });
+  setTimeout(mountPdf, 200);
+  setTimeout(mountPdf, 1000);
+})();
