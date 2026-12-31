@@ -246,3 +246,63 @@
   };
   setInterval(syncTableAndCacheLock, 500);
 })();
+
+
+(() => {
+  const norm = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const collectOpenPlates = () => {
+    const set = new Set();
+    document.querySelectorAll("table tr").forEach((tr) => {
+      const txt = (tr.textContent || "").toLowerCase();
+      if (!txt.includes("em_andamento") && !txt.includes("em aberto")) return;
+      const matches = (tr.textContent || "").toUpperCase().match(/\b[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\b/g);
+      if (matches) matches.forEach((m) => set.add(norm(m)));
+    });
+    const cache = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
+    for (const t of cache) {
+      const st = String((t && t.status) || "").toLowerCase();
+      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada";
+      if (!closed && t) {
+        [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].forEach((k) => {
+          const n = norm(k);
+          if (n) set.add(n);
+        });
+      }
+    }
+    return set;
+  };
+  const lockSelect = () => {
+    const sel = document.getElementById("vgVeiculoSaida");
+    if (!sel) return;
+    const open = collectOpenPlates();
+    for (const opt of sel.options) {
+      if (!opt.value) continue;
+      const vk = norm(opt.value);
+      const tk = norm(opt.textContent);
+      const blocked = Array.from(open).some((pKey) => pKey && (vk === pKey || (pKey.length >= 5 && tk.includes(pKey))));
+      if (blocked) {
+        opt.disabled = true;
+        opt.setAttribute("disabled", "disabled");
+        const base = String(opt.dataset.baseLabel || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
+        opt.dataset.baseLabel = base;
+        if (!opt.textContent.includes("(Em percurso)")) opt.textContent = `${base} (Em percurso)`;
+        if (sel.value === opt.value) {
+          sel.value = "";
+          sel.dispatchEvent(new Event("change", { bubbles: true }));
+        }
+      }
+    }
+  };
+  const attach = () => {
+    lockSelect();
+    const sel = document.getElementById("vgVeiculoSaida");
+    if (sel && !sel.dataset.lockObserved) {
+      sel.dataset.lockObserved = "1";
+      new MutationObserver(lockSelect).observe(sel, { childList: true, subtree: true, attributes: true });
+    }
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", attach);
+  else attach();
+  new MutationObserver(attach).observe(document.body || document.documentElement, { childList: true, subtree: true });
+  setInterval(lockSelect, 700);
+})();
