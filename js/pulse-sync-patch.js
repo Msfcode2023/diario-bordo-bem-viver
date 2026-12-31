@@ -33,11 +33,16 @@
     return res;
   };
 
-  const syncPulseTextFallback = () => {
+    const syncPulseTextFallback = () => {
     const resumo = document.getElementById("pulseResumo");
     const abast = Array.isArray(cache.abastecimentos) ? cache.abastecimentos : [];
     const viagens = Array.isArray(cache.viagens) ? cache.viagens : [];
     const veics = Array.isArray(cache.veiculos) ? cache.veiculos : [];
+
+    // Expõe caches para loadLocalTrips() e bloqueio de saída
+    if (viagens.length) window.__fleetPulseViagensCache = viagens;
+    if (abast.length) window.__fleetPulseAbastCache = abast;
+    if (veics.length) window.__fleetPulseVeiculosCache = veics;
 
     if (resumo && (abast.length || viagens.length)) {
       const ativos = veics.filter((v) => (v.status || "ativo") === "ativo").length || veics.length;
@@ -51,6 +56,10 @@
         `Veículos ativos: ${ativos} de ${veics.length || ativos} • ` +
         `Abastecimentos carregados: ${abast.length} (R$ ${totalComb.toFixed(2)}) • ` +
         `Viagens: ${viagens.length} (${kmViagens.toFixed(1)} km)`;
+    }
+
+    if (typeof window.buildPulseDashboard === "function") {
+      try { window.buildPulseDashboard(); } catch (_) {}
     }
   };
 
