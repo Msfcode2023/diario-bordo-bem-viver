@@ -201,3 +201,48 @@
   else start();
   window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(applyLockToSalidaSelect, 100));
 })();
+
+
+(() => {
+  const normPlate = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const getTableOpenPlates = () => {
+    const plates = new Set();
+    document.querySelectorAll("table tbody tr, tr").forEach((tr) => {
+      const txt = (tr.textContent || "").toLowerCase();
+      if (!txt.includes("em_andamento") && !txt.includes("em aberto")) return;
+      const m = (tr.textContent || "").toUpperCase().match(/\b[A-Z]{3}[0-9][A-Z0-9][0-9]{2}\b/g);
+      if (m) m.forEach((p) => plates.add(normPlate(p)));
+    });
+    return plates;
+  };
+  const syncTableAndCacheLock = () => {
+    const sel = document.getElementById("vgVeiculoSaida");
+    if (!sel) return;
+    const openPlates = getTableOpenPlates();
+    const cache = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
+    for (const t of cache) {
+      const st = String((t && t.status) || "").toLowerCase();
+      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada";
+      if (!closed && t) {
+        [t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].forEach((k) => {
+          const n = normPlate(k);
+          if (n) openPlates.add(n);
+        });
+      }
+    }
+    for (const opt of sel.options) {
+      if (!opt.value) continue;
+      const valKey = normPlate(opt.value);
+      const txtKey = normPlate(opt.textContent);
+      const blocked = Array.from(openPlates).some((k) => k && ((valKey === k) || (k.length >= 5 && txtKey.includes(k))));
+      if (blocked) {
+        opt.disabled = true;
+        const base = String(opt.dataset.baseLabel || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
+        opt.dataset.baseLabel = base;
+        opt.textContent = `${base} (Em percurso)`;
+        if (sel.value === opt.value) sel.value = "";
+      }
+    }
+  };
+  setInterval(syncTableAndCacheLock, 500);
+})();
