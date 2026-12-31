@@ -139,3 +139,65 @@
     return origFetch(input, init);
   };
 })();
+
+(() => {
+  const norm = (v) => String(v || "").replace(/[^A-Z0-9]/gi, "").toUpperCase();
+  const getOpenTrips = () => {
+    const arr = Array.isArray(window.__fleetPulseViagensCache) ? window.__fleetPulseViagensCache : [];
+    return arr.filter((t) => {
+      const st = String((t && t.status) || "").toLowerCase();
+      const closed = Boolean(t && (t.retorno_em || t.chegada_em || t.data_chegada)) || st === "concluida" || st === "finalizada" || st === "fechada";
+      return !closed;
+    });
+  };
+  const getOpenKeys = () => {
+    const keys = new Set();
+    for (const t of getOpenTrips()) {
+      [t.veiculo_id, t.vehicle_id, t.veiculo_placa, t.placa, t.veiculo_codigo, t.codigo].forEach((k) => {
+        const n = norm(k);
+        if (n) keys.add(n);
+      });
+    }
+    return keys;
+  };
+  const applyLockToSalidaSelect = () => {
+    const sel = document.getElementById("vgVeiculoSaida");
+    if (!sel) return;
+    const openKeys = getOpenKeys();
+    for (const opt of sel.options) {
+      if (!opt.value) continue;
+      const valKey = norm(opt.value);
+      const txtKey = norm(opt.textContent);
+      const isOpen = Array.from(openKeys).some((k) => (valKey && valKey === k) || (k.length >= 5 && txtKey.includes(k)));
+      opt.disabled = isOpen;
+      const baseTxt = String(opt.dataset.baseLabel || opt.textContent || "").replace(/\s*\(Em percurso\)\s*$/i, "");
+      opt.dataset.baseLabel = baseTxt;
+      opt.textContent = isOpen ? `${baseTxt} (Em percurso)` : baseTxt;
+      if (isOpen && sel.value === opt.value) {
+        sel.value = "";
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    }
+  };
+  document.addEventListener("submit", (ev) => {
+    const form = ev.target;
+    if (!form || !form.querySelector || !form.querySelector("#vgVeiculoSaida")) return;
+    const sel = form.querySelector("#vgVeiculoSaida");
+    const openKeys = getOpenKeys();
+    const valKey = norm(sel && sel.value);
+    const txtKey = norm(sel && sel.selectedOptions && sel.selectedOptions[0] && sel.selectedOptions[0].textContent);
+    const blocked = Boolean(valKey) && Array.from(openKeys).some((k) => (valKey === k) || (k.length >= 5 && txtKey.includes(k)));
+    if (blocked) {
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      alert("Bloqueado: este veículo já possui viagem em andamento. Registe a chegada primeiro.");
+    }
+  }, true);
+  const start = () => {
+    applyLockToSalidaSelect();
+    setInterval(applyLockToSalidaSelect, 600);
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+  window.addEventListener("fleetpulse:pulse-refresh", () => setTimeout(applyLockToSalidaSelect, 100));
+})();
